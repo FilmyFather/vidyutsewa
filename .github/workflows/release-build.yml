@@ -15,7 +15,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
       - name: Decode keystore
         run: echo "${{ secrets.VS_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/vs.jks"
       - name: Build release APK
