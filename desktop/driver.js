@@ -21,7 +21,7 @@ module.exports = function createDriver(ctx) {
   function ensure() {
     if (dw && !dw.isDestroyed()) return dw;
     dw = new BrowserWindow({
-      width: 1180, height: 900, show: false, title: 'Official MSEDCL Site', icon: ctx.iconPath(), autoHideMenuBar: true, backgroundColor: '#ffffff',
+      width: 1180, height: 900, show: false, focusable: false, skipTaskbar: true, title: 'Official MSEDCL Site', icon: ctx.iconPath(), autoHideMenuBar: true, backgroundColor: '#ffffff',
       webPreferences: { partition: 'persist:wssdrv', preload: path.join(__dirname, 'preload-drv.js'), contextIsolation: false, sandbox: false, nodeIntegration: false, backgroundThrottling: false }
     });
     dw.removeMenu();
@@ -65,8 +65,9 @@ module.exports = function createDriver(ctx) {
     if (!dw || dw.isDestroyed() || !revealed) return;
     revealed = false;
     try { dw.webContents.executeJavaScript('window.__vsd&&__vsd.setReveal(false);var b=document.getElementById("vs-bar");if(b)b.remove();').catch(() => {}); } catch (e) {}
+    try { dw.setFocusable(false); dw.setSkipTaskbar(true); } catch (e) {}
     dw.hide();
-    const win = ctx.getWin(); if (win && !win.isDestroyed()) { win.show(); win.focus(); }
+    const win = ctx.getWin(); if (win && !win.isDestroyed()) { win.show(); win.focus(); win.webContents.focus(); }
     const r = showResolve; showResolve = null; if (r) r({ closed: true });
   }
 
@@ -116,6 +117,7 @@ module.exports = function createDriver(ctx) {
       const w = ensure();
       revealed = true; showResolve = resolve; copyChips = (a.copy || []).map((c) => ({ l: String(c.l), v: String(c.v) })); title = a.title || 'Official Page';
       w.setTitle('Official MSEDCL Site - ' + title);
+      try { w.setFocusable(true); w.setSkipTaskbar(false); } catch (e) {}
       w.show(); w.focus();
       decorate();
     }),
@@ -125,15 +127,29 @@ module.exports = function createDriver(ctx) {
     credGet: () => {
       const f = path.join(ctx.userDir(), 'wss-login.bin');
       try {
-        if (!fs.existsSync(f) || !safeStorage.isEncryptionAvailable()) return null;
-        const j = JSON.parse(safeStorage.decryptString(fs.readFileSync(f)));
-        return { user: j.u || '', pass: j.p || '' };
+        if (!fs.existsSync(f)) return null;
+        if (safeStorage.isEncryptionAvailable()) {
+          const j = JSON.parse(safeStorage.decryptString(fs.readFileSync(f)));
+          return { user: j.u || '', pass: j.p || '' };
+        }
+        if (process.platform !== 'win32' && process.env.VS_TEST_CREDS === '1') {
+          const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+          return { user: j.u || '', pass: j.p || '' };
+        }
+        return null;
       } catch (e) { try { fs.rmSync(f, { force: true }); } catch (e2) {} return null; }
     },
     credSet: (a) => {
-      if (!safeStorage.isEncryptionAvailable()) throw new Error('Secure storage is not available on this PC');
-      fs.writeFileSync(path.join(ctx.userDir(), 'wss-login.bin'), safeStorage.encryptString(JSON.stringify({ u: a.user, p: a.pass || '' })));
-      return true;
+      const f = path.join(ctx.userDir(), 'wss-login.bin');
+      if (safeStorage.isEncryptionAvailable()) {
+        fs.writeFileSync(f, safeStorage.encryptString(JSON.stringify({ u: a.user, p: a.pass || '' })));
+        return true;
+      }
+      if (process.platform !== 'win32' && process.env.VS_TEST_CREDS === '1') {
+        fs.writeFileSync(f, JSON.stringify({ u: a.user, p: a.pass || '' }));
+        return true;
+      }
+      throw new Error('Secure storage is not available on this PC');
     },
     credClear: () => { try { fs.rmSync(path.join(ctx.userDir(), 'wss-login.bin'), { force: true }); } catch (e) {} return true; },
     destroy: () => { try { if (dw && !dw.isDestroyed()) { dw.destroy(); } } catch (e) {} }

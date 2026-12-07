@@ -27,13 +27,13 @@ function iconPath() { return path.join(__dirname, 'build', 'icon.png'); }
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 520, height: 920, minWidth: 380, minHeight: 640, title: 'VidyutSewa By Yuvraj', backgroundColor: '#050A24',
+    width: 1280, height: 820, minWidth: 960, minHeight: 680, title: 'VidyutSewa By Yuvraj', backgroundColor: '#050A24',
     icon: iconPath(), autoHideMenuBar: true, show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false, spellcheck: false }
   });
   win.removeMenu();
   win.loadURL('app://local/index.html');
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => { if (process.env.VS_NO_MAXIMIZE !== '1') win.maximize(); win.show(); win.focus(); win.webContents.focus(); });
   win.on('close', (e) => {
     if (!quitting) { e.preventDefault(); win.hide(); if (tray && !global.__toldTray) { global.__toldTray = 1; new Notification({ title: 'VidyutSewa Is Still Running', body: 'Status Checks Continue In The Background. Right-Click The Tray Icon To Quit.' }).show(); } }
   });

@@ -334,4 +334,54 @@ t('login: "OTP Sent To" text is taken from the page text', () => {
   assert.ok(/98XXXXXX94/.test(x) && /gmail/.test(x), x);
   assert.strictEqual(P.loginOtpTo('Nothing here'), '');
 });
-console.log(`\n${n} tests passed (incl. 1.1.4)`);
+
+/* ---------- 1.2.0 parser tests: arrears gate, 12-month history, paid receipt, SD arrears, mobile, upcoming bill date, name/address match ---------- */
+t('arrears gate: 0 or negative allowed; >0 arrears or SD arrears blocked', () => {
+  assert.strictEqual(P.checkArrearsGate('0', '0').allowed, true);
+  assert.strictEqual(P.checkArrearsGate('-120', '0').allowed, true);
+  assert.strictEqual(P.checkArrearsGate('0', '-50.5').allowed, true);
+  const b1 = P.checkArrearsGate('\u20B91,850', '0');
+  assert.strictEqual(b1.blocked, true); assert.strictEqual(b1.arrears, 1850); assert.strictEqual(b1.sdArrears, 0);
+  const b2 = P.checkArrearsGate('0', 'Rs. 500');
+  assert.strictEqual(b2.blocked, true); assert.strictEqual(b2.sdArrears, 500);
+});
+
+t('bill: extracts SD arrears, paid flag, receiptUrl, registered mobile and address', () => {
+  const b = P.parseBill({
+    responseStatus: 'SUCCESS', consumerExistYN: 'Y',
+    sdPayments: { sdArrears: '500' },
+    bill: {
+      consumerNumber: '001122334455', consumerName: 'RAJESH KUMAR SHARMA', billingUnit: '4708',
+      consumption: '175', billMonthYYMM: '2611', billDate: '15-Nov-26', billAmount: '1910', dueDate: '05-Dec-26',
+      billPaidYN: 'Y', mobileNo: '98XXXXXX10', consumerAddress: 'FLAT 402 ROSE APT PUNE',
+      receiptNo: 'RCP998877', receiptDocument: { webUrl: 'https://billpdf.mahadiscom.in/REC?k=abc' },
+      billDocument: { webUrl: 'https://billpdf.mahadiscom.in/BD?k=123' }
+    }
+  });
+  assert.strictEqual(b.ok, true);
+  assert.strictEqual(b.paid, true);
+  assert.strictEqual(b.sdArrears, '500');
+  assert.strictEqual(b.mobile, '98XXXXXX10');
+  assert.strictEqual(b.address, 'FLAT 402 ROSE APT PUNE');
+  assert.strictEqual(b.receiptUrl, 'https://billpdf.mahadiscom.in/REC?k=abc');
+  assert.strictEqual(P.prevMonths('2611', 11).length, 11);
+});
+
+t('bill history + payment history tolerant parsers', () => {
+  const bh = P.parseBillHistory({ billHistory: [{ billMonthYYMM: '2610', billAmount: '1780', billPaidYN: 'Y', billDocument: { webUrl: 'https://billpdf.mahadiscom.in/BD?k=1' } }] });
+  assert.strictEqual(bh.length, 1); assert.strictEqual(bh[0].billMonth, '2610'); assert.strictEqual(bh[0].paid, true);
+  const ph = P.parsePaymentHistory({ paymentHistory: [{ billMonthYYMM: '2610', receiptNo: 'R123', paidAmount: '1780', paymentStatus: 'PAID', receiptUrl: 'https://billpdf.mahadiscom.in/R?k=1' }] });
+  assert.strictEqual(ph.paidMonths['2610'].receiptNo, 'R123');
+  assert.strictEqual(ph.latestReceiptUrl, 'https://billpdf.mahadiscom.in/R?k=1');
+});
+
+t('upcomingBillDate + nameMatchesBill + addressMatchesBill (Approved bill check)', () => {
+  assert.strictEqual(P.upcomingBillDate('15-Nov-26', 'Monthly'), '15-Dec-2026');
+  assert.strictEqual(P.upcomingBillDate('13-Oct-26', 'Bi-Monthly'), '13-Dec-2026');
+  assert.strictEqual(P.nameMatchesBill('MR SANJAY SUTHAR', 'SANJAY SUTHAR', 'OLD NAME').status, 'updated');
+  assert.strictEqual(P.nameMatchesBill('OLD CONSUMER NAME', 'NEW APPLICANT NAME', 'OLD CONSUMER NAME').status, 'old');
+  assert.strictEqual(P.addressMatchesBill('FLAT 402 ROSE APT PUNE', 'FLAT 402 ROSE APT PUNE', 'OLD LANE').status, 'updated');
+  assert.strictEqual(P.addressMatchesBill('OLD LANE MUMBAI', 'FLAT 402 ROSE APT PUNE', 'OLD LANE MUMBAI').status, 'old');
+});
+
+console.log(`\n${n} tests passed (incl. 1.2.0)`);
