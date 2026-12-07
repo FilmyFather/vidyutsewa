@@ -8,7 +8,7 @@
   var REPO_API = 'https://api.github.com/repos/FilmyFather/vidyutsewa/releases/latest';
   var LOGIN_URL = 'https://wss.mahadiscom.in/wss/wss?uiActionName=getCustAccountLogin';
   var BILL_SITE = 'https://wss.mahadiscom.in/wss/wss?uiActionName=getViewPayBill';
-  var VERSION = '1.1.4';
+  var VERSION = '1.2.0';
   var DISCLAIMER = 'Independent Helper App. Not Affiliated With Or Endorsed By MSEDCL. All Applications Are Submitted And Paid On The Official MSEDCL Website.';
   var THEMES = [
     ['royal', 'Royal Electric', ['#0B1744', '#22D3EE', '#3B82F6']],
@@ -84,18 +84,52 @@
   function hdrBack(title, sub, right) {
     return '<header class="hdr"><button class="iconbtn" onclick="UI.back()" aria-label="' + t('Back') + '">' + icon('back', 22) + '</button><div class="t"><h1>' + title + '</h1>' + (sub ? '<div class="s">' + sub + '</div>' : '') + '</div>' + (right || '') + '</header>';
   }
+  function themeName() {
+    var id = themeId(S().settings.themeStyle);
+    var m = THEMES.filter(function (x) { return x[0] === id; })[0];
+    return m ? m[1] : 'Royal Electric';
+  }
+  function sidebar() {
+    var items = [
+      ['home', 'home', 'Dashboard', "UI.tab('home')"],
+      ['na', 'plus', 'New Application', "UI.newApp()"],
+      ['apps', 'apps', 'Applications', "UI.tab('apps')"],
+      ['bill', 'bill', 'Bill Download & Pay', "UI.tab('bill')"],
+      ['docs', 'folder', 'Documents', "UI.tab('docs')"],
+      ['settings', 'gear', 'Settings & Login', "UI.go('settings')"]
+    ];
+    var r = UI.route;
+    return '<aside class="sidebar"><div class="sb-brand"><div class="appic"></div><div class="grow"><b>VidyutSewa</b><div class="tiny muted">By Yuvraj • v' + VERSION + '</div></div></div>' +
+      '<div class="sb-lbl">' + t('Navigation') + '</div><div class="sb-nav">' + items.map(function (x) {
+        var on = (r === x[0]) || (x[0] === 'apps' && r === 'detail') || (x[0] === 'bill' && r === 'billpay');
+        return '<button class="sb-btn ' + (on ? 'on' : '') + '" onclick="' + x[3] + '">' + icon(x[1], 18) + '<span>' + t(x[2]) + '</span></button>';
+      }).join('') + '</div>' +
+      '<div class="sb-foot"><div class="sb-stat"><div>' + t('Auto-Login') + ': <b style="color:' + (UI.credsSaved ? 'var(--cg)' : 'var(--sub)') + '">' + (UI.credsSaved ? t('Saved') + ' ✓' : t('Not Saved')) + '</b></div>' +
+      '<div class="tiny muted">' + t('Theme') + ': ' + esc(themeName()) + '</div></div></div></aside>';
+  }
   function page(hdr, body, withNav) {
-    return '<div class="screen">' + hdr + '<main class="content" id="content">' + body + '</main>' + footer() + (withNav ? nav() : '') + '</div>';
+    return '<div class="desk-shell">' + sidebar() + '<div class="screen">' + hdr + '<main class="content" id="content">' + body + '</main>' + footer() + (withNav ? nav() : '') + '</div></div>';
   }
 
   var screens = {};
   UI.screens = screens;
   function render(keepScroll) {
     var c = $('#content'), st = keepScroll && c ? c.scrollTop : 0;
+    var ae = document.activeElement, foc = null;
+    if (keepScroll && ae && root && root.contains(ae) && (ae.id || (ae.getAttribute && ae.getAttribute('data-k')))) {
+      var s0 = null, s1 = null; try { s0 = ae.selectionStart; s1 = ae.selectionEnd; } catch (e) {}
+      foc = { id: ae.id || '', dk: ae.getAttribute ? ae.getAttribute('data-k') : '', s0: s0, s1: s1 };
+    }
     if (UI.locked) { root.innerHTML = screens.lock(); return; }
     var fn = screens[UI.route] || screens.home;
     root.innerHTML = fn(UI.params || {});
-    if (keepScroll) { c = $('#content'); if (c) c.scrollTop = st; }
+    if (keepScroll) {
+      c = $('#content'); if (c) c.scrollTop = st;
+      if (foc) {
+        var el = foc.id ? root.querySelector('#' + foc.id) : (foc.dk ? root.querySelector('[data-k="' + foc.dk + '"]') : null);
+        if (el && !el.disabled) { try { el.focus(); if (foc.s0 != null && el.setSelectionRange) el.setSelectionRange(foc.s0, foc.s1 != null ? foc.s1 : foc.s0); } catch (e) {} }
+      }
+    }
   }
   UI.render = render;
   UI.go = function (route, params) { UI.stack.push({ route: UI.route, params: UI.params }); UI.route = route; UI.params = params || {}; render(); };
@@ -285,6 +319,10 @@
   };
 
   /* ---------- HOME ---------- */
+  UI.startDirectService = function (svc) {
+    UI.newApp();
+    if (window.NAUI && NAUI.startService) NAUI.startService(svc);
+  };
   screens.home = function () {
     var s = S().settings, st = VS.stats(UI.period), shop = s.mode === 'shop';
     var dls = S().apps.map(function (a) { return { a: a, d: VS.deadline(a) }; }).filter(function (x) { return x.d; }).sort(function (x, y) { return x.d.end - y.d.end; });
@@ -293,8 +331,13 @@
       '<div class="st4"><div class="card stat x"><div class="n">' + st.applied + '</div><div class="l">' + t('Applied') + '</div></div><div class="card stat p"><div class="n">' + st.pending + '</div><div class="l">' + t('Pending') + '</div></div>' +
       '<div class="card stat r"><div class="n">' + st.rejected + '</div><div class="l">' + t('Rejected') + '</div></div><div class="card stat a"><div class="n">' + st.approved + '</div><div class="l">' + t('Approved') + '</div></div></div>' +
       (shop ? '<div class="card glow row between"><div class="row"><div class="ico">' + icon('rupee', 20) + '</div><div><div class="small muted">' + t('Service Fee Earnings') + ' \u2022 ' + (UI.period === 'today' ? t('Today') : t('This Month')) + '</div><div style="font-size:22px;font-weight:700" class="acc">\u20B9' + st.earnings + '</div></div></div><div class="tiny muted" style="text-align:right">' + st.applied + ' ' + t(st.applied === 1 ? 'Customer' : 'Customers') + '</div></div>' : '') +
-      '<button class="btn pri" onclick="UI.newApp()">' + icon('plus', 20) + t('New Application') + '</button>' +
-      '<div class="btns2"><button class="btn out" onclick="UI.addOld()">' + icon('history', 18) + t('Add Old Application') + '</button><button class="btn ghost" onclick="UI.tab(\'bill\')">' + icon('download', 18) + t('Bill Download') + '</button></div>';
+      '<div class="desk-only desk-grid3">' +
+      '<div class="card glow" style="cursor:pointer" onclick="UI.startDirectService(\'name\')"><b>' + t('Change Of Name') + '</b><div class="tiny muted" style="margin-top:4px">' + t('Direct WSS Login') + ' \u2192</div></div>' +
+      '<div class="card" style="cursor:pointer" onclick="UI.startDirectService(\'address\')"><b>' + t('Correction Of Address') + '</b><div class="tiny muted" style="margin-top:4px">' + t('Direct WSS Login') + ' \u2192</div></div>' +
+      '<div class="card" style="cursor:pointer" onclick="UI.startDirectService(\'load\')"><b>' + t('Change Load / Demand') + '</b><div class="tiny muted" style="margin-top:4px">' + t('Direct WSS Login') + ' \u2192</div></div>' +
+      '</div>' +
+      '<button class="btn pri mob-only" onclick="UI.newApp()">' + icon('plus', 20) + t('New Application') + '</button>' +
+      '<div class="btns2"><button class="btn out" onclick="UI.addOld()">' + icon('history', 18) + t('Add Old Application') + '</button><button class="btn ghost" onclick="UI.tab(\'bill\')">' + icon('download', 18) + t('Bill Download & Pay') + '</button></div>';
     if (dls.length) {
       body += '<div class="sec"><span class="row">' + icon('clock', 16, ' style="stroke:var(--cp)"') + t('Upload Deadlines (3 Days)') + '</span></div>';
       body += dls.slice(0, 4).map(function (x) {
@@ -302,13 +345,29 @@
       }).join('');
     }
     var pend = S().apps.filter(function (a) { return a.status !== 'approved'; }).length;
-    body += '<div class="card row between"><div class="small"><div>' + t('Status Check') + ': <b>' + (s.notify ? t('Every') + ' ' + s.interval + ' ' + t('Min') : t('Off')) + '</b></div><div class="tiny muted">' + t('Last Checked') + ' ' + ago(S().lastSync) + ' \u2022 ' + pend + ' ' + t('Tracking') + '</div></div><button class="btn ghost sm" id="syncbtn" onclick="UI.sync()">' + icon('refresh', 16) + t('Check Now') + '</button></div>';
+    body += '<div class="desk-grid2"><div>' +
+      '<div class="sec">' + t('Guest Services (No Login Needed)') + '</div>' +
+      '<div class="card"><div class="list-item" style="cursor:pointer" onclick="UI.official(\'https://wss.mahadiscom.in/wss/wss?uiActionName=getNewConnectionRequest&Lang=English\',\'guest\',\'newconn\')"><div class="grow"><b class="small">' + t('New Connection Request') + '</b><div class="tiny muted">' + t('Opens Official Guest Page Directly') + '</div></div>' + icon('ext', 15) + '</div>' +
+      '<div class="list-item" style="cursor:pointer" onclick="UI.official(\'https://wss.mahadiscom.in/wss/wss?uiActionName=getPDAmnestyGuestUserDetailsLink\',\'guest\',\'pdamnesty\')"><div class="grow"><b class="small">' + t('PD Amnesty Scheme') + '</b><div class="tiny muted">' + t('Opens Official Guest Page Directly') + '</div></div>' + icon('ext', 15) + '</div>' +
+      '<div class="list-item" style="cursor:pointer" onclick="UI.tab(\'bill\')"><div class="grow"><b class="small">' + t('Quick Bill Download & 12-Month History') + '</b><div class="tiny muted">' + t('No Login, No OTP. Original MSEDCL Bill PDF.') + '</div></div>' + icon('right', 15) + '</div></div>' +
+      '</div><div>' +
+      '<div class="sec"><span class="row">' + t('Recent Activity') + (pend ? ' (' + pend + ' ' + t('Active') + ')' : '') + '</span><span class="row" style="gap:6px">' +
+      (S().activity.length ? '<button class="btn danger sm" style="width:auto;min-height:28px;padding:4px 10px" onclick="UI.clearActivity()">' + t('Clear') + '</button>' : '') +
+      '<button class="btn ghost sm" id="syncbtn" onclick="UI.sync()">' + icon('refresh', 14) + t('Check Now') + '</button></span></div>';
     var act = S().activity.slice(0, 6);
-    body += '<div class="sec"><span>' + t('Recent Activity') + '</span>' + (S().activity.length ? '<button onclick="UI.go(\'notifs\')">' + t('View All') + '</button>' : '') + '</div>';
-    body += act.length ? '<div class="card" style="padding:4px 12px">' + act.map(actRow).join('') + '</div>' : '<div class="card empty">' + icon('sparkle', 28) + '<div>' + t('No Activity Yet. Start With New Application.') + '</div></div>';
-    return page(hdrMain('Vidyut<b>Sewa</b>', sub), body, true);
+    body += act.length ? '<div class="card" style="padding:4px 12px">' + act.map(actRow).join('') + '</div>'
+      : '<div class="card empty">' + icon('zap', 28) + '<div>' + t('No Activity Yet. Tap New Application Or Add Old Application To Start.') + '</div></div>';
+    body += '</div></div>';
+    return page(hdrMain('<b>VidyutSewa</b> By Yuvraj', sub), body, true);
   };
-  function actIcon(type) { return { approved: 'check', rejected: 'alert', reupload: 'upload', 'reupload-failed': 'alert', added: 'plus', deleted: 'trash', bill: 'bill', wipe: 'shield' }[type] || 'info'; }
+  function actIcon(type) {
+    if (type === 'approved') return 'check';
+    if (type === 'rejected' || type === 'reupload-failed') return 'alert';
+    if (type === 'reupload') return 'upload';
+    if (type === 'deleted') return 'trash';
+    if (type === 'bill') return 'bill';
+    return 'zap';
+  }
   function actRow(a) {
     return '<div class="list-item" ' + (a.id ? 'onclick="UI.openApp(\'' + a.id + '\')" style="cursor:pointer"' : '') + '><div class="ico">' + icon(actIcon(a.type), 17) + '</div><div class="grow"><div class="small ell">' + esc(a.text) + '</div><div class="tiny muted">' + ago(a.t) + '</div></div></div>';
   }
@@ -352,12 +411,13 @@
   /* ---------- DETAIL ---------- */
   screens.detail = function (p) {
     var a = VS.findApp(p.id); if (!a) return page(hdrBack(t('Application')), '<div class="empty">' + t('Not Found') + '</div>');
-    var shop = S().settings.mode === 'shop', bad = a.status === 'rejected';
+    var shop = S().settings.mode === 'shop', bad = a.status === 'rejected', approved = a.status === 'approved';
+    var isAddr = a.serviceType === 'address' || /address/i.test(a.reason || '');
     var steps = [
       { k: 'Application Submitted', done: true, sub: a.applicationDate || fmtDate(a.appliedAt || a.addedAt) },
-      { k: 'Documents Uploaded', done: a.docsUploaded >= VS.needDocs(a), sub: a.docsUploaded != null ? a.docsUploaded + ' ' + t('Documents On Official Site') : t('Not Checked Yet') },
-      { k: 'Fee Paid', done: !!a.receiptNo, sub: a.receiptNo ? t('Receipt') + ' ' + a.receiptNo : t('Pending') },
-      { k: bad ? 'Rejected' : 'Approved', done: a.status === 'approved', bad: bad, sub: a.status === 'approved' ? fmtDate(a.approvedAt) : (bad ? (a.rawStatus || '') : t('Waiting')) }
+      { k: 'Documents Uploaded', done: approved || a.docsUploaded >= VS.needDocs(a), sub: approved ? t('Completed') : (a.docsUploaded != null ? a.docsUploaded + ' ' + t('Documents On Official Site') : t('Not Checked Yet')) },
+      { k: 'Fee Paid', done: approved || !!a.receiptNo, sub: a.receiptNo ? t('Receipt') + ' ' + a.receiptNo : (approved ? t('Completed') : t('Pending')) },
+      { k: bad ? 'Rejected' : 'Approved', done: approved, bad: bad, sub: approved ? fmtDate(a.approvedAt) : (bad ? (a.rawStatus || '') : t('Waiting')) }
     ];
     var body = '<div class="card glow"><div class="row between"><span class="mono" style="font-size:20px;font-weight:700">' + a.id + '</span>' + chip(a.status) + '</div>' +
       '<div class="small" style="margin-top:4px;color:var(--acc)">' + esc(a.rawStatus || t('Status Not Checked Yet')) + '</div>' +
@@ -365,7 +425,41 @@
       '<div class="kv">' + t('Consumer No') + '<br><b class="mono">' + esc(a.consumerNo || '-') + '</b></div><div class="kv">' + t('Mobile') + '<br><b class="mono">' + esc(a.mobile || '-') + '</b></div>' +
       (a.reason ? '<div class="kv">' + t('Reason') + '<br><b>' + esc(a.reason) + '</b></div>' : '') + '<div class="kv">' + t('Last Checked') + '<br><b>' + ago(a.lastChecked) + '</b></div></div>' +
       (a.lastError ? '<div class="tiny" style="color:var(--cr);margin-top:6px">' + esc(a.lastError) + '</div>' : '') + '</div>';
-    if (a.reuploadState === 'failed') body += '<div class="warn">' + icon('alert', 16) + '<div><b>' + t('Auto Re-Upload Failed') + '</b><br>' + esc(a.reuploadError || '') + '. ' + t('Tap Re-Upload To Upload On The Official Page.') + '</div></div>';
+
+    if (approved) {
+      // Approved state (v1.2.0 Item 14): clean approved banner, docs auto-deleted, auto re-upload stopped, WhatsApp Acknowledgement Card, Check Current Name/Address On Bill
+      var bc = UI.billCheck && UI.billCheck[a.id];
+      body += '<div class="card" style="border-color:rgba(16,185,129,.55);background:rgba(16,185,129,.08)">' +
+        '<div class="row between"><b>' + t('Application Approved') + ' \u2713</b><span class="chip c-g">' + t('Approved') + '</span></div>' +
+        '<div class="tiny muted" style="margin-top:4px">' + t('Attached Docs Auto-Deleted \u2022 Auto Re-Upload Stopped.') + '</div>' +
+        '<button class="btn wa" style="margin-top:10px" id="wa-ack-btn" onclick="UI.shareApprovedCard(\'' + a.id + '\')">' + icon('wa', 18) + ' ' + t('Share Status On WhatsApp') + '</button>' +
+        '<div class="tiny muted" style="margin-top:5px;text-align:center">' + t('Sends Clean Acknowledgement Card To Customer.') + '</div></div>';
+      body += '<div class="card"><b class="small">' + t(isAddr ? 'Check Current Address On Bill' : 'Check Current Name On Bill') + '</b>' +
+        '<div class="tiny muted" style="margin-top:4px">' + t(isAddr ? 'Fetches Latest Bill To Verify Whether The New Address Is Updated Or Shows Upcoming Bill Date.' : 'Fetches Latest Bill To Verify Whether The New Name Is Updated Or Shows Upcoming Bill Date.') + '</div>' +
+        '<button class="btn pri" style="margin-top:10px" id="chk-bill-btn" onclick="UI.checkBillUpdate(\'' + a.id + '\')">' + icon('search', 17) + ' ' + t(isAddr ? 'Check Current Address On Bill' : 'Check Current Name On Bill') + '</button>';
+      if (bc) {
+        if (bc.loading) body += '<div class="small muted" style="margin-top:8px"><span class="spin"></span> ' + t('Checking Latest Bill...') + '</div>';
+        else if (bc.error) body += '<div class="warn" style="margin-top:8px">' + icon('alert', 16) + '<div>' + esc(bc.error) + '</div></div>';
+        else {
+          var upd = bc.status === 'updated';
+          body += '<div class="card" style="margin-top:10px;border-color:' + (upd ? 'rgba(16,185,129,.6)' : 'rgba(245,158,11,.6)') + ';background:' + (upd ? 'rgba(16,185,129,.09)' : 'rgba(245,158,11,.09)') + '">' +
+            '<b style="color:' + (upd ? 'var(--cg)' : 'var(--cp)') + '">' + (upd ? t(isAddr ? 'Address Updated On Latest Bill' : 'Name Updated On Latest Bill') + ' \u2713' : t(isAddr ? 'Current Bill Still Shows Old Address' : 'Current Bill Still Shows Old Name')) + '</b>' +
+            '<div class="small" style="margin-top:4px">' + t('Latest Bill Value') + ': <b>' + esc(titleCase(bc.currentVal) || '-') + '</b>' + (bc.billDate ? ' (' + esc(bc.billDate) + ')' : '') + '</div>' +
+            (!upd && bc.upcomingDate ? '<div class="small" style="margin-top:6px;color:var(--acc)"><b>' + t('Upcoming Bill Date') + ': ' + esc(bc.upcomingDate) + '</b> \u2014 ' + t(isAddr ? 'New Address Will Appear On This Bill!' : 'New Name Will Appear On This Bill!') + '</div>' : '') +
+            '</div>';
+        }
+      }
+      body += '</div>';
+      body += '<div class="sec">' + t('Status Timeline') + '</div><div class="card"><div class="timeline">' + steps.map(function (s, i) {
+        return '<div class="tl ' + (s.done ? 'done' : '') + '"><div class="dot"><i></i>' + (i < steps.length - 1 ? '<b></b>' : '') + '</div><div class="txt"><b>' + t(s.k) + '</b><span>' + esc(s.sub || '') + '</span></div></div>';
+      }).join('') + '</div></div>';
+      body += (UI.receiptCard ? UI.receiptCard(a) : '');
+      body += '<div class="btns2"><button class="btn pri" onclick="UI.cert(\'' + a.id + '\')">' + icon('cert', 18) + t('Download Provisional Certificate') + '</button><button class="btn out" onclick="UI.officialStatus(\'' + a.id + '\')">' + icon('ext', 17) + t('Open Official Status') + '</button></div>' +
+        '<button class="btn danger sm" style="width:100%;margin-top:4px" onclick="UI.delApp(\'' + a.id + '\')">' + icon('trash', 15) + t('Delete From App') + '</button>';
+      return page(hdrBack(t('Application Details'), esc(titleCase(a.newName) || '')), body, false);
+    }
+
+    if (a.reuploadState === 'failed') body += '<div class="warn">' + icon('alert', 16) + '<div><b>' + t('Auto Re-Upload Failed') + '</b><br>' + esc(a.reuploadError || '') + '. ' + t('Tap Re-Upload To Upload On The Official Page.') + (a.reuploadDiag ? '<div class="tiny muted" style="margin-top:4px">' + esc(a.reuploadDiag) + '</div>' : '') + '</div></div>';
     var dl = VS.deadline(a);
     if (dl) body += '<div class="warn">' + icon('clock', 16) + '<div>' + t('Upload Documents Within 3 Days Of Applying') + ': <b class="countdown ' + (dl.left < 86400000 ? 'late' : '') + '">' + left(dl.left) + '</b></div></div>';
     body += '<div class="sec">' + t('Status Timeline') + '</div><div class="card"><div class="timeline">' + steps.map(function (s, i) {
@@ -378,8 +472,7 @@
     body += '<div class="sec">' + t('Saved PDFs') + '</div><div class="card" style="padding:4px 12px">' +
       '<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--bd)"><div><div class="tiny muted">' + t('Application Type') + '</div><b class="small">' + (VS.docMode(a) === 'spell' ? t('Spelling Correction - 1 PDF') : t('Normal - Agreement + Form X')) + '</b></div>' +
       '<button class="btn ghost sm" onclick="UI.toggleType(\'' + a.id + '\')">' + icon('swap', 14) + t('Change Type') + '</button></div>';
-    if (a.docsDeleted && !VS.hasDocs(a)) body += '<div class="list-item small muted">' + icon('trash', 16) + ' ' + t('Deleted Permanently After Approval') + '</div>';
-    else VS.docSlots(a).forEach(function (slot) {
+    VS.docSlots(a).forEach(function (slot) {
       var d = a.docs && a.docs[slot];
       body += '<div class="list-item"><div class="ico">' + icon('file', 17) + '</div><div class="grow"><div class="small ell"><b>' + (d ? esc(d.name) : slotLabel(slot)) + '</b></div><div class="tiny muted">' + (d ? D.fmtSize(d.size) : t('Not Saved')) + '</div></div>' +
         (d ? '<button class="btn ghost sm" onclick="UI.preview(\'' + a.id + '\',\'' + slot + '\',null,\'' + esc(d.name) + '\')">' + icon('eye', 14) + '</button>' : '') +
@@ -389,9 +482,77 @@
     body += (UI.receiptCard ? UI.receiptCard(a) : '');
     body += '<div class="btns2"><button class="btn pri" onclick="UI.reupload(\'' + a.id + '\')">' + icon('upload', 18) + t('Re-Upload') + '</button><button class="btn wa" onclick="UI.shareApp(\'' + a.id + '\')">' + icon('wa', 18) + t('Share On WhatsApp') + '</button></div>' +
       '<div class="btns2"><button class="btn out" onclick="UI.officialStatus(\'' + a.id + '\')">' + icon('ext', 17) + t('Open Official Status') + '</button><button class="btn ghost" id="chk1" onclick="UI.checkOne(\'' + a.id + '\')">' + icon('refresh', 17) + t('Check Now') + '</button></div>' +
-      (a.status === 'approved' ? '<button class="btn pri" onclick="UI.cert(\'' + a.id + '\')">' + icon('cert', 18) + t('Download Provisional Certificate') + '</button>' : '') +
       '<button class="btn danger sm" style="width:100%;margin-top:4px" onclick="UI.delApp(\'' + a.id + '\')">' + icon('trash', 15) + t('Delete From App') + '</button>';
     return page(hdrBack(t('Application Details'), esc(titleCase(a.newName) || '')), body, false);
+  };
+  UI.billCheck = {};
+  UI.checkBillUpdate = async function (id) {
+    var a = VS.findApp(id); if (!a) return;
+    if (!a.consumerNo || a.consumerNo.length !== 12) { toast(t('Consumer Number Not Available For This Application')); return; }
+    UI.billCheck[id] = { loading: true }; render(true);
+    try {
+      var b = await VS.fetchBill(a.consumerNo);
+      if (!b || !b.ok) throw new Error((b && b.error) || t('Could Not Fetch Latest Bill'));
+      var isAddr = a.serviceType === 'address' || /address/i.test(a.reason || '');
+      var res = isAddr ? P.addressMatchesBill(b.address, a.newAddress || a.newName, a.oldAddress || a.oldName) : P.nameMatchesBill(b.name, a.newName, a.oldName);
+      var upDate = P.upcomingBillDate(b.billDate, b.period);
+      UI.billCheck[id] = {
+        loading: false, status: res.status,
+        currentVal: isAddr ? (b.address || b.name) : b.name,
+        billDate: b.billDate, upcomingDate: upDate || t('Next Billing Cycle')
+      };
+    } catch (e) { UI.billCheck[id] = { loading: false, error: e.message || String(e) }; }
+    render(true);
+  };
+  function makeApprovedCardPng(a) {
+    var cv = document.createElement('canvas'); cv.width = 800; cv.height = 520;
+    var g = cv.getContext('2d');
+    var bg = g.createLinearGradient(0, 0, 800, 520);
+    bg.addColorStop(0, '#07102E'); bg.addColorStop(1, '#0F2458');
+    g.fillStyle = bg; g.fillRect(0, 0, 800, 520);
+    g.strokeStyle = 'rgba(16,185,129,0.75)'; g.lineWidth = 4;
+    g.strokeRect(20, 20, 760, 480);
+    g.fillStyle = '#10B981'; g.fillRect(46, 46, 210, 42);
+    g.fillStyle = '#FFFFFF'; g.font = 'bold 20px sans-serif'; g.fillText('APPROVED  \u2713', 76, 74);
+    g.fillStyle = '#93C5FD'; g.font = '600 18px sans-serif'; g.fillText('VidyutSewa By Yuvraj \u2022 Status Acknowledgement', 280, 74);
+    g.fillStyle = '#FFFFFF'; g.font = 'bold 34px sans-serif';
+    var isAddr = a.serviceType === 'address' || /address/i.test(a.reason || '');
+    g.fillText(isAddr ? 'Address Correction Approved' : 'Name Change Approved', 46, 146);
+    g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(46, 172, 708, 224);
+    var rows = [
+      ['Application ID', a.id || '-'],
+      ['Consumer Number', a.consumerNo || '-'],
+      ['Updated Name', titleCase(a.newName) || '-'],
+      ['Previous Name', titleCase(a.oldName) || '-'],
+      ['Approved Date', fmtDate(a.approvedAt || Date.now())]
+    ];
+    rows.forEach(function (r, idx) {
+      var y = 212 + idx * 40;
+      g.fillStyle = '#94A3B8'; g.font = '600 18px sans-serif'; g.fillText(r[0] + ':', 68, y);
+      g.fillStyle = '#F8FAFC'; g.font = 'bold 19px sans-serif'; g.fillText(String(r[1]).slice(0, 42), 280, y);
+    });
+    var shop = S().settings.shopName;
+    if (shop) { g.fillStyle = '#60A5FA'; g.font = '600 18px sans-serif'; g.fillText('Service Centre: ' + shop, 46, 434); }
+    g.fillStyle = '#CBD5E1'; g.font = '500 16px sans-serif'; g.fillText('Designed & Developed By \u2665 Yuvraj Chauhan', 46, 474);
+    var url = cv.toDataURL('image/png');
+    return url.split(',')[1] || '';
+  }
+  UI.shareApprovedCard = async function (id) {
+    var a = VS.findApp(id); if (!a) return;
+    var s = S().settings;
+    var isAddr = a.serviceType === 'address' || /address/i.test(a.reason || '');
+    var caption = 'Namaste ' + (titleCase(a.newName) || '') + ' \uD83D\uDE4F\n' +
+      'Your Electricity ' + (isAddr ? 'Address Correction' : 'Name Change') + ' Application Is APPROVED \u2705\n' +
+      'Application ID: ' + a.id + '\nConsumer No: ' + (a.consumerNo || '-') +
+      (s.shopName ? '\n- ' + s.shopName : '');
+    try {
+      var b64 = makeApprovedCardPng(a);
+      var shr = await Native.call('share', {
+        whatsapp: true, phone: a.mobile || '', text: caption,
+        files: b64 ? [{ name: 'Acknowledgement_' + a.id + '.png', b64: b64, mime: 'image/png' }] : []
+      });
+      if (shr && shr.note) toast(shr.note, 4500);
+    } catch (e) { toast(e.message || String(e), 3500); }
   };
   UI.checkOne = async function (id) {
     var a = VS.findApp(id), b = $('#chk1'); if (b) b.innerHTML = '<span class="spin"></span>';
@@ -584,53 +745,180 @@
     } catch (e) { toast(e.message); }
   };
 
-  /* ---------- BILL ---------- */
-  screens.bill = function () {
-    var b = UI.bill, recent = S().bills.slice(0, 8);
-    var body = '<div class="card"><div class="field"><label>' + t('Consumer Number (12 Digits)') + '</label><div class="inprow"><input class="inp mono" id="b-cno" inputmode="numeric" maxlength="12" value="' + esc(UI.billCno || '') + '" placeholder="000000000000" onkeydown="if(event.key===\'Enter\')UI.getBill()"><button class="btn pri sm" id="b-go" style="min-width:96px" onclick="UI.getBill()">' + t('Get Bill') + '</button></div></div>' +
-      '<div class="tiny muted" style="margin-top:6px">' + t('No Login, No OTP. Original MSEDCL Bill PDF.') + '</div></div>';
-    if (recent.length) body += '<div class="recent">' + recent.map(function (r) { return '<button onclick="UI.billCno=\'' + r.cno + '\';UI.getBill()">' + esc(r.cno) + (r.name ? ' \u2022 ' + esc(titleCase(r.name).split(' ')[0]) : '') + '</button>'; }).join('') + '</div>';
-    if (b && b.ok) {
-      var latest = b.latestMonth || b.billMonth, months = [latest].concat(P.prevMonths(latest, 6));
-      body += '<div class="card glow"><div class="row between"><div class="grow"><div style="font-weight:700" class="ell">' + esc(titleCase(b.name)) + '</div><div class="small muted mono ell">' + esc(b.consumerNo) + ' \u2022 BU ' + esc(b.billingUnit) + (b.billingUnitName ? ' ' + esc(titleCase(b.billingUnitName)) : '') + '</div></div><span class="chip c-c">' + esc(b.billMonthLabel) + '</span></div>' +
-        '<div class="row between" style="margin-top:10px;align-items:flex-end"><div><div class="tiny muted">' + t('Bill Amount') + '</div><div class="billamt">\u20B9' + esc(b.amount) + '</div></div><div style="text-align:right"><div class="tiny muted">' + t('Due Date') + '</div><b>' + esc(b.dueDate) + '</b></div></div>' +
-        '<div class="grid2" style="margin-top:10px"><div class="kv">' + t('Units Consumed') + '<br><b>' + esc(b.units) + '</b></div><div class="kv">' + t('Bill Date') + '<br><b>' + esc(b.billDate) + '</b></div>' +
-        '<div class="kv">' + t('After Due Date') + '<br><b>\u20B9' + esc(b.afterDueAmount || '-') + '</b></div><div class="kv">' + t('Prompt Payment Discount') + '<br><b>' + (b.promptDiscount ? '\u20B9' + esc(b.promptDiscount) : '-') + '</b>' + (b.promptPayAmount ? '<br><span class="tiny">' + t('Pay') + ' \u20B9' + esc(b.promptPayAmount) + (b.promptPayDate ? ' ' + t('By') + ' ' + esc(b.promptPayDate) : '') + '</span>' : '') + '</div></div></div>' +
-        '<button class="btn pri" id="b-dl" onclick="UI.billPdf(false)" ' + (b.pdfUrl ? '' : 'disabled') + '>' + icon('download', 18) + t('Download Original Bill PDF') + '</button>' +
-        '<div class="btns2"><button class="btn wa" id="b-sh" onclick="UI.billPdf(true)" ' + (b.pdfUrl ? '' : 'disabled') + '>' + icon('wa', 18) + t('Share On WhatsApp') + '</button><button class="btn out" onclick="UI.ext(\'' + BILL_SITE + '\')">' + icon('ext', 17) + t('Official Site') + '</button></div>' +
-        '<div class="sec">' + t('Previous Months') + '</div><div class="monthchips">' + months.map(function (m) { return '<button class="' + (m === b.billMonth ? 'on' : '') + '" onclick="UI.getBill(\'' + m + '\')">' + P.yymmLabel(m) + '</button>'; }).join('') + '</div>';
-    } else if (b && !b.ok) body += '<div class="card empty">' + icon('alert', 28) + '<div>' + esc(t(b.error)) + '</div><button class="btn out sm" style="margin:10px auto 0" onclick="UI.ext(\'' + BILL_SITE + '\')">' + icon('ext', 15) + t('Try On Official Site') + '</button></div>';
-    else body += '<div class="card empty">' + icon('bill', 32) + '<div>' + t('Enter A Consumer Number To See The Latest Bill') + '</div></div>';
-    return page(hdrMain(t('Bill Download'), t('Original MSEDCL Bill PDF')), body, true);
+  /* ---------- BILL & OFFICIAL QR PAYMENT (v1.2.0 Items 8, 9, 10, 11, 13) ---------- */
+  UI.billHistory = [];
+  UI.payHistory = { paidMonths: {}, items: [] };
+  var chipHoldTimer = null, chipHeld = false;
+  UI.chipDown = function (cno) {
+    chipHeld = false;
+    clearTimeout(chipHoldTimer);
+    chipHoldTimer = setTimeout(function () { chipHeld = true; UI.removeBillChip(cno); }, 550);
   };
-  UI.getBill = async function (month) {
-    var inp = $('#b-cno'); if (inp && !month) UI.billCno = inp.value.replace(/\D/g, '');
-    var cno = UI.billCno;
-    if (!P.validConsumerNo(cno)) return toast(t('Consumer Number Must Be 12 Digits'));
-    var go = $('#b-go'); if (go) go.innerHTML = '<span class="spin"></span>';
-    try {
-      var latest = UI.bill && UI.bill.ok && UI.bill.consumerNo === cno ? (UI.bill.latestMonth || UI.bill.billMonth) : '';
-      var req = month && month !== latest ? month : '';
-      var b = await VS.fetchBill(cno, req);
-      if (b.ok) {
-        b.latestMonth = latest || b.billMonth; b.reqMonth = req;
-        var bills = S().bills.filter(function (x) { return x.cno !== cno; }); bills.unshift({ cno: cno, name: b.name, at: Date.now() });
-        S().bills = bills.slice(0, 20); VS.changed();
-      }
-      UI.bill = b;
-    } catch (e) { UI.bill = { ok: false, error: t('Could Not Reach Bill Server') + ': ' + e.message }; }
+  UI.chipUp = function (cno) {
+    clearTimeout(chipHoldTimer);
+    if (!chipHeld) { UI.billCno = cno; UI.getBill(); }
+  };
+  UI.chipCancel = function () { clearTimeout(chipHoldTimer); };
+  UI.removeBillChip = async function (cno) {
+    if (!(await confirmBox(t('Remove Saved Number?'), t('Remove') + ' ' + cno + ' ' + t('From Saved Consumer Numbers?'), t('Remove'), true))) return;
+    VS.removeSavedBill(cno);
+    toast(t('Removed'));
     render(true);
   };
-  UI.billPdf = async function (share) {
-    var b = UI.bill, btn = $(share ? '#b-sh' : '#b-dl'); if (btn) btn.innerHTML = '<span class="spin"></span> ' + t('Fetching Original PDF') + '\u2026';
+  screens.bill = function () {
+    var b = UI.bill, recent = S().bills.slice(0, 10);
+    var leftCol = '<div class="card"><div class="field"><label>' + t('Consumer Number (12 Digits)') + '</label><div class="inprow"><input class="inp mono" id="b-cno" inputmode="numeric" maxlength="12" value="' + esc(UI.billCno || '') + '" placeholder="000000000000" onkeydown="if(event.key===\'Enter\')UI.getBill()"><button class="btn pri sm" id="b-go" style="min-width:96px" onclick="UI.getBill()">' + t('Get Bill') + '</button></div></div>' +
+      '<div class="tiny muted" style="margin-top:6px">' + t('No Login, No OTP. Original MSEDCL Bill PDF.') + (recent.length ? ' \u2022 ' + t('Tap Chip = Direct Load \u2022 Long Press = Remove') : '') + '</div></div>';
+    if (recent.length) {
+      leftCol += '<div class="recent">' + recent.map(function (r) {
+        return '<button class="saved-chip" onmousedown="UI.chipDown(\'' + r.cno + '\')" onmouseup="UI.chipUp(\'' + r.cno + '\')" onmouseleave="UI.chipCancel()" ontouchstart="UI.chipDown(\'' + r.cno + '\')" ontouchend="UI.chipUp(\'' + r.cno + '\')" ontouchmove="UI.chipCancel()" oncontextmenu="event.preventDefault();UI.removeBillChip(\'' + r.cno + '\')">' + esc(r.cno) + (r.name ? ' \u2022 ' + esc(titleCase(r.name).split(' ')[0]) : '') + '</button>';
+      }).join('') + '</div>';
+    }
+    var rightCol = '';
+    if (b && b.ok) {
+      var latest = b.latestMonth || b.billMonth;
+      var months = [latest].concat(P.prevMonths(latest, 11));
+      var phMap = (UI.payHistory && UI.payHistory.paidMonths) || {};
+      var bhMap = {}; (UI.billHistory || []).forEach(function (x) { bhMap[x.billMonth] = x; });
+      var payRec = phMap[b.billMonth] || null;
+      var isPaid = !!(b.paid || payRec);
+      var recUrl = b.receiptUrl || (payRec && payRec.receiptUrl) || (UI.payHistory && UI.payHistory.latestReceiptUrl) || '';
+      var sdNum = P.parseArrearsAmount(b.sdArrears);
+      var savedAppMob = (S().apps.filter(function (x) { return x.consumerNo === b.consumerNo && x.mobile; })[0] || {}).mobile || '';
+      var dispMob = b.mobile || savedAppMob || '';
+
+      leftCol += '<div class="card glow"><div class="row between"><div class="grow"><div style="font-weight:700" class="ell">' + esc(titleCase(b.name)) + '</div><div class="small muted mono ell">' + esc(b.consumerNo) + ' \u2022 BU ' + esc(b.billingUnit) + (b.billingUnitName ? ' ' + esc(titleCase(b.billingUnitName)) : '') + '</div></div>' +
+        '<div class="row" style="gap:6px">' + (isPaid ? '<span class="chip c-g" id="bill-paid-badge">\u2713 ' + t('Paid') + '</span>' : '') + '<span class="chip c-c">' + esc(b.billMonthLabel) + '</span></div></div>' +
+        '<div class="row between" style="margin-top:10px;align-items:flex-end"><div><div class="tiny muted">' + t('Bill Amount') + '</div><div class="billamt">\u20B9' + esc(b.amount) + '</div></div><div style="text-align:right"><div class="tiny muted">' + t('Due Date') + '</div><b>' + esc(b.dueDate) + '</b></div></div>' +
+        '<div class="grid2" style="margin-top:10px"><div class="kv">' + t('Units Consumed') + '<br><b>' + esc(b.units) + '</b></div><div class="kv">' + t('Bill Date') + '<br><b>' + esc(b.billDate) + '</b></div>' +
+        '<div class="kv">' + t('After Due Date') + '<br><b>\u20B9' + esc(b.afterDueAmount || '-') + '</b></div><div class="kv">' + t('Security Deposit Arrears') + '<br><b style="color:' + (sdNum > 0 ? 'var(--cp)' : 'var(--cg)') + '">\u20B9' + esc(b.sdArrears || '0') + '</b></div>' +
+        '<div class="kv">' + t('Prompt Payment Discount') + '<br><b>' + (b.promptDiscount ? '\u20B9' + esc(b.promptDiscount) : '-') + '</b>' + (b.promptPayAmount ? '<br><span class="tiny">' + t('Pay') + ' \u20B9' + esc(b.promptPayAmount) + (b.promptPayDate ? ' ' + t('By') + ' ' + esc(b.promptPayDate) : '') + '</span>' : '') + '</div>' +
+        (dispMob ? '<div class="kv">' + t('Registered Mobile') + '<br><button type="button" id="bill-mob-btn" class="mob-link" onclick="UI.billMobileSheet(\'' + esc(dispMob) + '\')">' + icon('phone', 14) + ' <span class="mono">' + esc(dispMob) + '</span></button></div>' : '<div class="kv">' + t('Status') + '<br><b>' + esc(b.status || 'LIVE') + '</b></div>') +
+        '</div></div>' +
+        '<div class="btns2"><button class="btn pri" id="b-dl" onclick="UI.billPdf(false)" ' + (b.pdfUrl ? '' : 'disabled') + '>' + icon('download', 17) + t('Download Bill PDF') + '</button>' +
+        (isPaid ? '<button class="btn ok" id="b-rec" onclick="UI.billReceiptPdf(\'' + esc(recUrl) + '\')">' + icon('download', 17) + t('Download Receipt') + '</button>'
+          : '<button class="btn ok" id="b-pay" onclick="UI.openBillPay()">' + icon('rupee', 17) + t('Pay Bill (Official QR)') + '</button>') + '</div>' +
+        '<div class="btns2"><button class="btn wa" onclick="UI.billPdf(true)" ' + (b.pdfUrl ? '' : 'disabled') + '>' + icon('wa', 17) + t('Share Bill PDF') + '</button>' +
+        '<button class="btn ghost" onclick="UI.ext(\'https://wss.mahadiscom.in/wss/wss?uiActionName=getViewPayBill\')">' + icon('ext', 16) + t('Open Official Bill') + '</button></div>';
+
+      // Right column on desktop (below on mobile): Last 12 Months Bill History & PDF Download
+      rightCol = '<div class="card"><div class="row between" style="margin-bottom:8px"><b>' + t('Last 12 Months Bill History') + '</b><span class="chip c-c">' + months.length + ' ' + t('Months') + '</span></div>' +
+        '<div class="bh-list">' + months.map(function (m) {
+          var row = bhMap[m] || (m === b.billMonth ? { amount: b.amount, paid: isPaid, pdfUrl: b.pdfUrl } : null);
+          var mp = !!(phMap[m] || (row && row.paid));
+          var active = m === b.billMonth;
+          return '<div class="list-item bh-row ' + (active ? 'on' : '') + '">' +
+            '<div class="grow" style="cursor:pointer" onclick="UI.getBill(\'' + m + '\')"><b>' + esc(P.yymmLabel(m)) + '</b>' +
+            '<div class="tiny muted">' + (row && row.amount ? '\u20B9' + esc(row.amount) : t('Tap To Load Bill')) + (mp ? ' \u2022 <span style="color:var(--cg);font-weight:600">' + t('Paid') + '</span>' : '') + '</div></div>' +
+            '<button class="btn ghost sm" onclick="UI.downloadMonthPdf(\'' + m + '\')">' + icon('download', 14) + ' PDF</button></div>';
+        }).join('') + '</div></div>';
+      var savedRecs = (S().billReceipts || []).filter(function (x) { return x.cno === b.consumerNo; });
+      if (savedRecs.length) {
+        rightCol += '<div class="card"><b class="small">' + t('Saved Payment Receipts') + '</b>' + savedRecs.slice(0, 6).map(function (rc) {
+          return '<div class="list-item"><div class="grow"><b class="small">' + esc(P.yymmLabel(rc.month) || rc.month) + ' \u2022 \u20B9' + esc(rc.amount || '-') + '</b><div class="tiny muted">' + esc(rc.receiptNo || t('Saved Receipt')) + '</div></div>' +
+            '<button class="btn ghost sm" onclick="UI.openSavedBillReceipt(\'' + esc(rc.docId) + '\')">' + icon('eye', 14) + ' PDF</button></div>';
+        }).join('') + '</div>';
+      }
+    } else if (b && !b.ok) {
+      leftCol += '<div class="warn">' + icon('alert', 17) + '<div>' + esc(b.error) + '</div></div>';
+    }
+    var body = rightCol ? '<div class="bill-layout"><div class="bill-main">' + leftCol + '</div><div class="bill-hist">' + rightCol + '</div></div>' : leftCol;
+    return page(hdrMain(t('Bill Download & Pay'), t('Direct MSEDCL Bill, History & QR Pay')), body, true);
+  };
+  UI.getBill = async function (month) {
+    var inp = $('#b-cno'), cno = (inp ? inp.value : UI.billCno || '').replace(/\D/g, '');
+    if (cno.length !== 12) return toast(t('Enter 12-Digit Consumer Number'));
+    UI.billCno = cno;
+    var btn = $('#b-go'); if (btn) btn.innerHTML = '<span class="spin"></span>';
     try {
-      var fresh = await VS.fetchBill(b.consumerNo, b.reqMonth || '');   // the PDF token may expire: always refresh first
+      var prevLatest = UI.bill && UI.bill.consumerNo === cno ? UI.bill.latestMonth : null;
+      var b = await VS.fetchBill(cno, month);
+      if (b.ok) {
+        b.latestMonth = month ? (prevLatest || b.billMonth) : b.billMonth;
+        if (!month) {
+          S().bills = [{ cno: cno, name: b.name, at: Date.now() }].concat(S().bills.filter(function (x) { return x.cno !== cno; })).slice(0, 12);
+          VS.save();
+          // Fetch 12-month history & payment history in parallel (tolerant: never blocks bill card)
+          Promise.all([VS.fetchBillHistory(cno), VS.fetchPaymentHistory(cno)]).then(function (arr) {
+            if (UI.billCno === cno) { UI.billHistory = arr[0] || []; UI.payHistory = arr[1] || { paidMonths: {}, items: [] }; render(true); }
+          }).catch(function () {});
+        }
+      }
+      UI.bill = b;
+    } catch (e) { UI.bill = { ok: false, error: e.message }; }
+    render(true);
+  };
+  UI.downloadMonthPdf = async function (yymm) {
+    var b = UI.bill; if (!b || !b.ok) return;
+    toast(t('Downloading Original Bill PDF...'), 2500);
+    try {
+      var target = (yymm === b.billMonth && b.pdfUrl) ? b : await VS.fetchBill(b.consumerNo, yymm === b.latestMonth ? null : yymm);
+      if (!target || !target.ok || !target.pdfUrl) throw new Error((target && target.error) || t('Bill PDF Not Available For This Month'));
+      var r = await Native.call('http', { url: target.pdfUrl, responseType: 'base64', headers: { 'User-Agent': VS.UA } });
+      if (!r || r.status >= 400 || !r.body) throw new Error(t('Bill PDF Download Failed'));
+      var name = 'MSEDCL_Bill_' + b.consumerNo + '_' + (target.billMonth || yymm) + '.pdf';
+      var s = await Native.call('saveDownload', { name: name, b64: r.body, mime: 'application/pdf' });
+      toast(t('Saved') + ': ' + ((s && s.where) || name), 3500);
+      if (s && (s.path || s.uri)) Native.call('openFile', { path: s.path, uri: s.uri, mime: 'application/pdf' }).catch(function () {});
+      VS.log('bill', 'Bill PDF Downloaded - ' + b.consumerNo + ' (' + P.yymmLabel(yymm) + ')'); VS.save();
+    } catch (e) { toast(e.message || String(e), 3500); }
+  };
+  UI.billReceiptPdf = async function (recUrl) {
+    var b = UI.bill; if (!b || !b.ok) return;
+    if (!recUrl) {
+      toast(t('Opening Official Page For Payment Receipt...'), 3000);
+      UI.official('https://wss.mahadiscom.in/wss/wss?uiActionName=getViewPayBill', 'bill', 'receipt');
+      return;
+    }
+    toast(t('Downloading Official Receipt PDF...'), 2500);
+    try {
+      var r = await Native.call('http', { url: recUrl, responseType: 'base64', headers: { 'User-Agent': VS.UA } });
+      if (!r || r.status >= 400 || !r.body) throw new Error(t('Receipt PDF Download Failed'));
+      var name = 'MSEDCL_Receipt_' + b.consumerNo + '_' + (b.billMonth || '') + '.pdf';
+      var s = await Native.call('saveDownload', { name: name, b64: r.body, mime: 'application/pdf' });
+      toast(t('Receipt Saved') + ': ' + ((s && s.where) || name), 3500);
+      if (s && (s.path || s.uri)) Native.call('openFile', { path: s.path, uri: s.uri, mime: 'application/pdf' }).catch(function () {});
+      VS.log('bill', 'Payment Receipt Downloaded - ' + b.consumerNo); VS.save();
+    } catch (e) {
+      toast(e.message || String(e), 3500);
+      UI.official('https://wss.mahadiscom.in/wss/wss?uiActionName=getViewPayBill', 'bill', 'receipt');
+    }
+  };
+  UI.billMobileSheet = function (rawMob) {
+    var digits = String(rawMob || '').replace(/\D/g, '');
+    var full = digits.length === 10 ? digits : '';
+    var masked = !full && rawMob;
+    var w = sheet('<h3>' + t('Contact Registered Mobile') + '</h3>' +
+      '<div class="small muted" style="margin-bottom:8px">' + (masked ? t('Official Site Masked The Number') + ' (' + esc(rawMob) + '). ' + t('Enter Full 10-Digit Number To Call Or Send Latest Bill PDF On WhatsApp.') : t('Choose Call Or WhatsApp To Send Latest Bill PDF.')) + '</div>' +
+      '<div class="field"><label>' + t('Mobile Number (10 Digits)') + '</label><input class="inp mono" id="bm-phone" inputmode="tel" maxlength="10" value="' + esc(full) + '" placeholder="98XXXXXXXX"></div>' +
+      '<div class="btns2" style="margin-top:12px">' +
+      '<button class="btn pri" id="bm-call">' + icon('phone', 17) + ' ' + t('Call') + '</button>' +
+      '<button class="btn wa" id="bm-wa">' + icon('wa', 17) + ' ' + t('WhatsApp Latest Bill PDF') + '</button>' +
+      '</div><button class="btn ghost sm" style="width:100%;margin-top:8px" onclick="UI.closeSheet()">' + t('Close') + '</button>');
+    w.querySelector('#bm-call').onclick = function () {
+      var ph = w.querySelector('#bm-phone').value.replace(/\D/g, '').slice(-10);
+      if (ph.length !== 10) return toast(t('Enter 10-Digit Mobile Number'));
+      w.remove();
+      Native.call('openExternal', { url: 'tel:' + ph });
+    };
+    w.querySelector('#bm-wa').onclick = function () {
+      var ph = w.querySelector('#bm-phone').value.replace(/\D/g, '').slice(-10);
+      if (ph.length !== 10) return toast(t('Enter 10-Digit Mobile Number'));
+      w.remove();
+      UI.billPdf(true, ph);
+    };
+  };
+  UI.billPdf = async function (share, phoneOpt) {
+    var b = UI.bill; if (!b || !b.ok) return;
+    var btn = $('#b-dl'); if (btn && !share) btn.innerHTML = '<span class="spin"></span> ' + t('Downloading...');
+    try {
+      var fresh = await VS.fetchBill(b.consumerNo, b.billMonth === b.latestMonth ? null : b.billMonth);
       if (!fresh.ok || !fresh.pdfUrl) throw new Error(fresh.error || t('Bill PDF Not Available'));
       var r = await Native.call('http', { url: fresh.pdfUrl, responseType: 'base64', headers: { 'User-Agent': VS.UA } });
       if (!r || r.status >= 400 || !r.body) throw new Error(t('Bill PDF Download Failed'));
       var name = 'MSEDCL_Bill_' + b.consumerNo + '_' + (fresh.billMonth || '') + '.pdf';
       if (share) {
-        var shr = await Native.call('share', { text: 'MSEDCL Bill ' + fresh.billMonthLabel + ' - ' + titleCase(fresh.name) + ' - Rs ' + fresh.amount + ' - Due ' + fresh.dueDate, whatsapp: true, files: [{ name: name, b64: r.body, mime: 'application/pdf' }] });
+        var shr = await Native.call('share', { text: 'MSEDCL Bill ' + fresh.billMonthLabel + ' - ' + titleCase(fresh.name) + ' - Rs ' + fresh.amount + ' - Due ' + fresh.dueDate, whatsapp: true, phone: phoneOpt || '', files: [{ name: name, b64: r.body, mime: 'application/pdf' }] });
         if (shr && shr.note) toast(shr.note, 4500);
       } else {
         var s = await Native.call('saveDownload', { name: name, b64: r.body, mime: 'application/pdf' });
@@ -640,6 +928,152 @@
       VS.log('bill', 'Bill PDF ' + (share ? 'Shared' : 'Downloaded') + ' - ' + b.consumerNo); VS.save();
     } catch (e) { toast(e.message, 3500); }
     render(true);
+  };
+  UI.openSavedBillReceipt = async function (docId) {
+    try {
+      var d = await Native.call('readDoc', { id: docId, slot: 'receiptpdf' });
+      if (!d || !d.b64) return toast(t('Receipt Not Found'));
+      UI.preview(docId, 'receiptpdf', null, d.name || 'Receipt.pdf');
+    } catch (e) { toast(e.message || String(e)); }
+  };
+
+  /* ---------- OFFICIAL BILL PAYMENT (QR FLOW, 5-MIN TIMER + 30s POLLING — Item 13) ---------- */
+  var BILL_PAY_URL = 'https://wss.mahadiscom.in/wss/wss?uiActionName=getViewPayBill';
+  var bpTick = null, bpPoll = null;
+  UI.billPay = null;
+  function stopBillPayTimers() { clearInterval(bpTick); clearTimeout(bpPoll); bpTick = null; bpPoll = null; }
+  UI.openBillPay = function () {
+    var b = UI.bill; if (!b || !b.ok) return;
+    stopBillPayTimers();
+    UI.billPay = {
+      cno: b.consumerNo, name: b.name, month: b.billMonth, amount: b.amount, sdArrears: b.sdArrears || '0',
+      agree: true, payType: 'bill', stage: 'setup', busy: '', err: '',
+      qrUrl: '', until: 0, polls: 0, status: 'pending', receiptUrl: '', savedDocId: '', receiptName: ''
+    };
+    UI.go('billpay');
+  };
+  function bpTimeLeft() {
+    var bp = UI.billPay; if (!bp || !bp.until) return '05:00';
+    var s = Math.max(0, Math.round((bp.until - Date.now()) / 1000));
+    return ('0' + Math.floor(s / 60)).slice(-2) + ':' + ('0' + (s % 60)).slice(-2);
+  }
+  screens.billpay = function () {
+    var bp = UI.billPay; if (!bp) return page(hdrBack(t('Official Bill Payment (QR)')), '<div class="empty">' + t('No Bill Selected') + '</div>');
+    var timerBadge = bp.stage === 'qr' ? '<span class="chip c-p mono" id="bp-timer">' + bpTimeLeft() + ' ' + t('Left') + '</span>' : '';
+    var body = '<div class="card glow"><div class="row between"><div class="grow"><b>' + esc(titleCase(bp.name)) + '</b><div class="small muted mono">' + esc(bp.cno) + ' \u2022 ' + esc(P.yymmLabel(bp.month)) + '</div></div><div class="billamt" style="font-size:22px">\u20B9' + esc(bp.payType === 'sd' ? bp.sdArrears : bp.amount) + '</div></div>' +
+      '<div class="tiny muted" style="margin-top:6px">' + t('Real Payment Directly To Mahavitaran Official Portal. Never Through Any Third Party.') + '</div></div>';
+    if (bp.err) body += '<div class="warn">' + icon('alert', 16) + '<div>' + esc(bp.err) + '</div></div>';
+    if (bp.busy) body += '<div class="card row"><span class="spin acc"></span><div class="small">' + esc(bp.busy) + '</div></div>';
+
+    body += '<div class="card"><b class="small">' + t('Step 1 — Payment Type (Official Site)') + '</b>' +
+      '<div class="check ' + (bp.agree ? 'on' : '') + '" style="margin:8px 0" onclick="UI.bpToggleAgree()"><span class="box">' + (bp.agree ? icon('check', 14) : '') + '</span><span>' + t('I Agree To Mahavitaran Payment Terms') + '</span></div>' +
+      '<div class="seg"><button class="' + (bp.payType === 'bill' ? 'on' : '') + '" onclick="UI.bpSetType(\'bill\')">' + t('Bill Payment') + '</button>' +
+      '<button class="' + (bp.payType === 'sd' ? 'on' : '') + '" onclick="UI.bpSetType(\'sd\')">' + t('Additional Security Deposit') + '</button></div>' +
+      (bp.stage === 'setup' ? '<div class="btns2" style="margin-top:10px"><button class="btn pri" id="bp-start" ' + (!bp.agree || bp.busy ? 'disabled' : '') + ' onclick="UI.bpStartQr()">' + icon('zap', 17) + ' ' + t('Proceed To Official QR') + '</button><button class="btn out" onclick="UI.bpOpenOfficial()">' + icon('ext', 16) + ' ' + t('Open Official Page') + '</button></div>' : '') +
+      '</div>';
+
+    if (bp.stage === 'qr') {
+      body += '<div class="card glow" style="text-align:center"><b>' + t('Scan & Pay Direct To Mahavitaran') + '</b>' +
+        '<div style="margin:12px auto;max-width:230px;background:#fff;padding:12px;border-radius:14px">' +
+        (bp.qrUrl ? '<img id="bp-qr-img" src="' + bp.qrUrl + '" alt="MSEDCL QR" style="width:100%;height:auto;display:block">' : '<div class="small" style="color:#0b1744;padding:24px 8px">' + t('QR Loading On Official Page — Tap Open Official Page If Not Shown.') + '</div>') +
+        '</div>' +
+        '<div class="chip c-c" id="bp-poll-state">' + t('Checking Payment Status Every 30 Sec...') + (bp.polls ? ' (#' + bp.polls + ')' : '') + '</div>' +
+        '<div class="tiny muted" style="margin-top:6px">' + t('On Paid, Original Receipt PDF Downloads & Auto-Saves In App.') + '</div>' +
+        '<div class="btns2" style="margin-top:10px"><button class="btn pri" onclick="UI.bpPollNow()">' + icon('refresh', 16) + ' ' + t('Check Status Now') + '</button><button class="btn out" onclick="UI.bpOpenOfficial()">' + icon('ext', 16) + ' ' + t('Open Official Page') + '</button></div></div>';
+    } else if (bp.stage === 'paid') {
+      body += '<div class="card" style="border-color:rgba(16,185,129,.7);background:rgba(16,185,129,.1);text-align:center">' +
+        '<div style="color:var(--cg);font-size:18px;font-weight:700">\u2705 ' + t('Payment Successful — Receipt Saved') + '</div>' +
+        '<div class="small muted" style="margin-top:6px">' + t('Original Mahavitaran Payment Receipt PDF Saved To Downloads & App Vault.') + '</div>' +
+        '<div class="btns2" style="margin-top:12px">' +
+        (bp.savedDocId ? '<button class="btn pri" onclick="UI.openSavedBillReceipt(\'' + esc(bp.savedDocId) + '\')">' + icon('eye', 16) + ' ' + t('View Receipt PDF') + '</button>' : '') +
+        '<button class="btn out" onclick="UI.tab(\'bill\')">' + t('Back To Bill') + '</button></div></div>';
+    } else if (bp.stage === 'failed' || bp.stage === 'error') {
+      body += '<div class="card" style="border-color:rgba(239,68,68,.6);text-align:center">' +
+        '<b style="color:var(--cr)">' + t(bp.stage === 'failed' ? 'Payment Failed Or Timed Out' : 'Payment Status Error') + '</b>' +
+        '<div class="btns2" style="margin-top:10px"><button class="btn pri" onclick="UI.bpStartQr()">' + icon('refresh', 16) + ' ' + t('Retry Official QR') + '</button><button class="btn out" onclick="UI.bpOpenOfficial()">' + icon('ext', 16) + ' ' + t('Open Official Page') + '</button></div></div>';
+    }
+    return page(hdrBack(t('Official Bill Payment (QR)'), '', timerBadge), body, false);
+  };
+  UI.bpToggleAgree = function () { if (!UI.billPay) return; UI.billPay.agree = !UI.billPay.agree; render(true); };
+  UI.bpSetType = function (k) { if (!UI.billPay) return; UI.billPay.payType = k; render(true); };
+  UI.bpOpenOfficial = function () {
+    var bp = UI.billPay;
+    if (window.NAUI && NAUI.Drv) NAUI.Drv.show(t('Official Bill Payment'), bp ? [{ l: 'Consumer No', v: bp.cno }] : []);
+    else UI.official(BILL_PAY_URL, 'billpay', 'pay');
+  };
+  UI.bpStartQr = async function () {
+    var bp = UI.billPay; if (!bp || !bp.agree) return;
+    stopBillPayTimers();
+    bp.busy = t('Opening Official Mahavitaran Payment Portal...'); bp.err = ''; render(true);
+    try {
+      await Native.call('drvLoad', { url: BILL_PAY_URL });
+      // Fill consumer number if present, tick agreement, select Bill Payment or Additional SD, proceed to QR
+      await Native.call('drvEval', { script: '(function(){var c=document.querySelector("#consumerNumber,input[name*=consumer],input[id*=Consumer]");if(c&&window.__vsd){__vsd.fillById(c.id||"consumerNumber",' + JSON.stringify(bp.cno) + ');}})()' }).catch(function () {});
+      await Native.call('drvEval', { script: 'window.__vsd&&__vsd.click({any:["submit","view","proceed","make payment","pay now"],not:["cancel","back","reset"]})' }).catch(function () {});
+      await new Promise(function (r) { setTimeout(r, 700); });
+      await Native.call('drvEval', { script: '(function(){var cb=document.querySelector("input[type=checkbox]");if(cb&&!cb.checked)cb.click();var rds=Array.prototype.slice.call(document.querySelectorAll("input[type=radio]"));rds.forEach(function(r){var t=(r.value+" "+(r.parentElement?r.parentElement.innerText:"")).toLowerCase();if(' + JSON.stringify(bp.payType === 'sd') + '){if(/sd|security/.test(t))r.click();}else{if(/bill|energy/.test(t))r.click();}});})()' }).catch(function () {});
+      await Native.call('drvEval', { script: 'window.__vsd&&__vsd.click({any:["pay now","generate qr","qr","make payment","proceed","submit"],not:["cancel","back","reset"]})' }).catch(function () {});
+      await new Promise(function (r) { setTimeout(r, 800); });
+      var st = await Native.call('drvEval', { script: 'window.__vsd&&__vsd.billPayState()' }).catch(function () { return null; });
+      bp.qrUrl = (st && st.qrUrl) || '';
+      bp.stage = 'qr'; bp.busy = ''; bp.polls = 0; bp.until = Date.now() + 5 * 60000;
+      render(true);
+      bpTick = setInterval(function () {
+        if (!UI.billPay || UI.billPay.stage !== 'qr' || UI.route !== 'billpay') { stopBillPayTimers(); return; }
+        var el = $('#bp-timer'); if (el) el.textContent = bpTimeLeft() + ' ' + t('Left');
+        if (Date.now() >= UI.billPay.until) { stopBillPayTimers(); UI.billPay.stage = 'failed'; UI.billPay.err = t('QR Timer Expired (5 Minutes). Check Status Or Retry.'); render(true); }
+      }, 1000);
+      bpPoll = setTimeout(function () { UI.bpPollNow(); }, 30000);
+    } catch (e) { bp.busy = ''; bp.err = e.message || String(e); render(true); }
+  };
+  UI.bpPollNow = async function () {
+    var bp = UI.billPay; if (!bp || bp.stage !== 'qr') return;
+    clearTimeout(bpPoll);
+    bp.polls++;
+    try {
+      var st = await Native.call('drvEval', { script: 'window.__vsd&&__vsd.billPayState()' }).catch(function () { return null; });
+      var status = (st && st.status) || 'pending';
+      var recUrl = (st && st.receiptUrl) || '';
+      if (status === 'pending') {
+        var ph = await VS.fetchPaymentHistory(bp.cno).catch(function () { return null; });
+        if (ph && ph.paidMonths && ph.paidMonths[bp.month]) {
+          status = 'paid';
+          recUrl = recUrl || ph.paidMonths[bp.month].receiptUrl || ph.latestReceiptUrl || '';
+        } else {
+          var rb = await VS.fetchBill(bp.cno).catch(function () { return null; });
+          if (rb && rb.ok && rb.paid) {
+            status = 'paid';
+            recUrl = recUrl || rb.receiptUrl || '';
+          }
+        }
+      }
+      if (status === 'paid') {
+        stopBillPayTimers();
+        bp.status = 'paid'; bp.stage = 'paid'; bp.receiptUrl = recUrl;
+        if (recUrl) {
+          try {
+            var r = await Native.call('http', { url: recUrl, responseType: 'base64', headers: { 'User-Agent': VS.UA } });
+            if (r && r.status < 400 && r.body) {
+              var fname = 'MSEDCL_Payment_Receipt_' + bp.cno + '_' + (bp.month || '') + '.pdf';
+              var docId = 'billpay_' + bp.cno + '_' + (bp.month || Date.now());
+              await Native.call('saveDownload', { name: fname, b64: r.body, mime: 'application/pdf' }).catch(function () {});
+              await Native.call('saveDoc', { id: docId, slot: 'receiptpdf', name: fname, b64: r.body }).catch(function () {});
+              bp.savedDocId = docId; bp.receiptName = fname;
+              S().billReceipts = [{ cno: bp.cno, month: bp.month, amount: bp.payType === 'sd' ? bp.sdArrears : bp.amount, docId: docId, receiptNo: fname, savedAt: Date.now() }].concat(S().billReceipts || []).slice(0, 30);
+            }
+          } catch (e2) {}
+        }
+        VS.log('bill', 'Bill Paid (Official QR) - ' + bp.cno); VS.changed();
+        render(true); return;
+      }
+      if (status === 'failed' || status === 'error') {
+        stopBillPayTimers(); bp.stage = status; render(true); return;
+      }
+    } catch (e) {}
+    render(true);
+    if (UI.billPay && UI.billPay.stage === 'qr' && Date.now() < UI.billPay.until) {
+      bpPoll = setTimeout(function () { UI.bpPollNow(); }, 30000);
+    }
   };
 
   /* ---------- DOCUMENTS VAULT ---------- */
@@ -669,11 +1103,22 @@
   };
 
   /* ---------- NOTIFICATIONS ---------- */
+  UI.clearActivity = async function () {
+    if (!S().activity.length) return;
+    if (!(await confirmBox(t('Clear Recent Activity?'), t('This Clears All Recent Activity Entries From This Device.'), t('Clear / Reset'), true))) return;
+    VS.clearActivity();
+    UI.unread = 0;
+    toast(t('Recent Activity Cleared'));
+    render(true);
+  };
   screens.notifs = function () {
     UI.unread = 0; S().lastSeen = Date.now(); VS.save();
     var act = S().activity;
-    var body = act.length ? '<div class="card" style="padding:4px 12px">' + act.slice(0, 100).map(actRow).join('') + '</div>' : '<div class="card empty">' + icon('bell', 30) + '<div>' + t('No Notifications Yet') + '</div></div>';
-    return page(hdrBack(t('Notifications')), body, false);
+    var clrBtn = act.length ? '<button id="clr-act-btn" class="btn danger sm" style="width:auto" onclick="UI.clearActivity()">' + icon('trash', 14) + ' ' + t('Clear / Reset') + '</button>' : '';
+    var body = act.length
+      ? '<div class="card" style="padding:4px 12px"><div class="row between" style="padding:8px 0;border-bottom:1px solid var(--bd)"><b class="small">' + t('Recent Activity') + ' (' + act.length + ')</b>' + clrBtn + '</div>' + act.slice(0, 100).map(actRow).join('') + '</div>'
+      : '<div class="card empty">' + icon('bell', 30) + '<div>' + t('No Notifications Yet') + '</div></div>';
+    return page(hdrBack(t('Notifications'), '', clrBtn), body, false);
   };
 
   /* ---------- SETTINGS ---------- */
@@ -749,9 +1194,52 @@
     } catch (e) { toast(t('Could Not Check For Updates') + ': ' + e.message); }
     if (b) b.innerHTML = icon('refresh', 15) + t('Check For Updates');
   };
+  UI.wssCred = { loaded: false, saved: false, user: '', pass: '', showPass: false };
+  UI.loadWssCred = async function () {
+    try {
+      var c = await Native.call('credGet').catch(function () { return null; });
+      UI.wssCred.loaded = true;
+      UI.wssCred.saved = !!(c && c.user);
+      UI.credsSaved = UI.wssCred.saved;
+      if (c && c.user) { UI.wssCred.user = c.user; UI.wssCred.pass = c.pass || ''; }
+      if (UI.route === 'settings') render(true);
+    } catch (e) {}
+  };
+  UI.toggleSetPass = function () {
+    var u = $('#set-wss-user'), p = $('#set-wss-pass');
+    if (u) UI.wssCred.user = u.value;
+    if (p) UI.wssCred.pass = p.value;
+    UI.wssCred.showPass = !UI.wssCred.showPass;
+    render(true);
+  };
+  UI.saveWssCred = async function () {
+    var u = ($('#set-wss-user') ? $('#set-wss-user').value : UI.wssCred.user).trim();
+    var p = $('#set-wss-pass') ? $('#set-wss-pass').value : UI.wssCred.pass;
+    if (!u || !p) return toast(t('Enter Both Username And Password'));
+    try {
+      await Native.call('credSet', { user: u, pass: p });
+      UI.wssCred.user = u; UI.wssCred.pass = p; UI.wssCred.saved = true; UI.credsSaved = true;
+      toast(t('Login Details Saved Securely On This Device'));
+      render(true);
+    } catch (e) { toast(e.message || t('Could Not Save Login Details')); }
+  };
+  UI.clearWssCred = async function () {
+    await Native.call('credClear').catch(function () {});
+    UI.wssCred.user = ''; UI.wssCred.pass = ''; UI.wssCred.saved = false; UI.credsSaved = false;
+    toast(t('Saved Login Removed'));
+    render(true);
+  };
   screens.settings = function () {
     var s = S().settings, andr = Native.platform === 'android', ts = themeId(s.themeStyle);
+    if (!UI.wssCred.loaded) setTimeout(UI.loadWssCred, 20);
+    var wc = UI.wssCred;
     var body =
+      '<div class="sethead">' + icon('lock', 15) + t('Set / Update Login Details') + '</div><div class="card glow">' +
+      '<div class="row between" style="margin-bottom:6px"><b>' + t('MSEDCL WSS Auto-Login') + '</b><span class="chip ' + (wc.saved ? 'c-g' : 'c-c') + '" id="set-cred-badge">' + t(wc.saved ? 'Saved On Device' : 'Not Saved') + '</span></div>' +
+      '<div class="tiny muted" style="margin-bottom:10px">' + t('Auto-Fills Username & Password On Every WSS Login. Only Captcha & OTP Needed.') + '</div>' +
+      '<div class="field"><label>' + t('MSEDCL Login Username') + '</label><input class="inp" id="set-wss-user" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(wc.user) + '" oninput="UI.wssCred.user=this.value" placeholder="' + t('Enter WSS Username') + '"></div>' +
+      '<div class="field" style="margin-top:8px"><label>' + t('MSEDCL Login Password') + '</label><div class="inprow"><input class="inp" id="set-wss-pass" type="' + (wc.showPass ? 'text' : 'password') + '" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(wc.pass) + '" oninput="UI.wssCred.pass=this.value" placeholder="' + t('Enter WSS Password') + '"><button type="button" class="btn ghost sm" tabindex="-1" onclick="UI.toggleSetPass()">' + icon('eye', 16) + '</button></div></div>' +
+      '<div class="inprow" style="margin-top:10px;gap:8px"><button class="btn pri" id="set-wss-save" style="flex:1" onclick="UI.saveWssCred()">' + t('Save Login Details') + '</button><button class="btn danger sm" id="set-wss-clear" style="width:auto" onclick="UI.clearWssCred()">' + t('Clear') + '</button></div></div>' +
       '<div class="sethead">' + icon('moon', 15) + t('Appearance') + '</div><div class="card">' +
       '<div class="small muted" style="margin-bottom:6px">' + t('Theme') + '</div><div class="themes">' + THEMES.map(function (th) {
         return '<button class="themecard ' + (ts === th[0] ? 'on' : '') + '" style="background:' + th[2][0] + '" onclick="UI.set(\'themeStyle\',\'' + th[0] + '\')"><span class="sw"><i style="background:' + th[2][1] + '"></i><i style="background:' + th[2][2] + '"></i><i style="background:linear-gradient(90deg,' + th[2][1] + ',' + th[2][2] + ')"></i></span><span>' + th[1] + (th[0] === 'royal' ? ' \u2022 ' + t('Default') : '') + '</span></button>';
@@ -785,7 +1273,9 @@
   /* ---------- BOOT ---------- */
   async function boot() {
     root = document.getElementById('root');
+    if (Native.platform === 'windows') document.documentElement.classList.add('is-desktop');
     await VS.load();
+    try { var cc = await Native.call('credGet').catch(function () { return null; }); UI.credsSaved = !!(cc && cc.user); if (cc && cc.user) { UI.wssCred.loaded = true; UI.wssCred.saved = true; UI.wssCred.user = cc.user; UI.wssCred.pass = cc.pass || ''; } } catch (e) {}
     applyTheme();
     var s = S().settings;
     UI.unread = S().activity.filter(function (a) { return a.t > (S().lastSeen || 0); }).length;

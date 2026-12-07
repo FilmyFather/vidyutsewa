@@ -58,16 +58,16 @@ object Checker {
                 a.put("approvedAt", System.currentTimeMillis())
                 log(d, "approved", "Application Approved - $id", id)
                 ev.add(Ev("Application Approved - $id", a.optString("newName") + " \u2022 Name Change Approved", id))
-                if (s.optBoolean("autoDelete", true)) {
-                    Store.deleteDocs(c, id); a.put("docs", JSONObject()); a.put("docsDeleted", true)
-                    log(d, "deleted", "Documents Deleted After Approval - $id", id)
-                }
+                a.put("autoReuploadStopped", true)
+                a.put("reuploadState", ""); a.put("reuploadError", "")
+                Store.deleteDocs(c, id); a.put("docs", JSONObject()); a.put("docsDeleted", true)
+                log(d, "deleted", "Documents Deleted After Approval - $id", id)
             } else if (next == "rejected") {
                 log(d, "rejected", "Application Rejected - $id", id)
                 ev.add(Ev("Application Rejected - $id", p.rawStatus.ifEmpty { "Please Check The Application" }, id))
             }
         }
-        val needUpload = (a.optString("status") == "rejected" || p.docsUploaded == 0) && a.optString("status") != "approved"
+        val needUpload = (a.optString("status") == "rejected" || p.docsUploaded == 0) && a.optString("status") != "approved" && !a.optBoolean("autoReuploadStopped", false)
         val recently = System.currentTimeMillis() - a.optLong("lastReuploadAt") < 6 * 3600000L
         if (needUpload && s.optBoolean("autoReupload", true) && hasDocs(c, a) && !recently) ev.addAll(reupload(c, d, a))
         // 3-day upload deadline reminder

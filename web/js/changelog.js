@@ -3,11 +3,27 @@
    CHANGELOG.md and the GitHub release notes are generated from it: node tools/gen-changelog.js */
 (function () {
   window.VS_RELEASE = {
-    version: '1.1.4',
+    version: '1.2.0',
     graceDays: 15, // used only if the update manifest has no valid graceDays
     manifestUrl: 'https://raw.githubusercontent.com/FilmyFather/vidyutsewa/main/update/latest.json'
   };
   window.VS_CHANGELOG = [
+  {
+    "v": "1.2.0",
+    "date": "2026-12-05",
+    "items": [
+      "Clean New Application Screen With Five Services: Change Of Name, Correction Of Address, Change Load Or Demand, New Connection Request And PD Amnesty Scheme",
+      "Direct WSS Login On Name, Address And Load Services, With Guest Services Opening Without Login",
+      "Auto-Login In Settings: Save Or Update MSEDCL Login Username And Password Securely On Your Device",
+      "Fixed Add Consumer Button And Added Multi-Select With Select All To Remove Consumers",
+      "Arrears And Security Deposit Arrears Check Before Applying For Name, Address Or Load Change",
+      "Bill Section Upgrade: Twelve Months Bill History PDFs, Paid Badge With Receipt Download, Security Deposit Arrears, Registered Mobile Call Or WhatsApp PDF And Long-Press Chip Remove",
+      "Official Mahavitaran QR Bill Payment Flow With Five-Minute Timer, Automatic Status Check And Receipt PDF Auto-Save",
+      "Approved Applications Auto-Delete Attached PDFs, Stop Auto Re-Upload, Share A WhatsApp Acknowledgement Card And Check Current Name Or Address On The Latest Bill",
+      "Popup-Safe Auto Re-Upload Fix For Rejected Applications And Clear Or Reset Button For Recent Activity",
+      "Full-Screen Windows Desktop UI With Left Sidebar Navigation And Password Keyboard Input Fix"
+    ]
+  },
   {
     "v": "1.1.4",
     "date": "2026-11-07",

@@ -2,6 +2,19 @@
 
 Generated from web/js/changelog.js (the same text the app shows in What's New). Newest first.
 
+## 1.2.0 (2026-12-05)
+
+- Clean New Application Screen With Five Services: Change Of Name, Correction Of Address, Change Load Or Demand, New Connection Request And PD Amnesty Scheme
+- Direct WSS Login On Name, Address And Load Services, With Guest Services Opening Without Login
+- Auto-Login In Settings: Save Or Update MSEDCL Login Username And Password Securely On Your Device
+- Fixed Add Consumer Button And Added Multi-Select With Select All To Remove Consumers
+- Arrears And Security Deposit Arrears Check Before Applying For Name, Address Or Load Change
+- Bill Section Upgrade: Twelve Months Bill History PDFs, Paid Badge With Receipt Download, Security Deposit Arrears, Registered Mobile Call Or WhatsApp PDF And Long-Press Chip Remove
+- Official Mahavitaran QR Bill Payment Flow With Five-Minute Timer, Automatic Status Check And Receipt PDF Auto-Save
+- Approved Applications Auto-Delete Attached PDFs, Stop Auto Re-Upload, Share A WhatsApp Acknowledgement Card And Check Current Name Or Address On The Latest Bill
+- Popup-Safe Auto Re-Upload Fix For Rejected Applications And Clear Or Reset Button For Recent Activity
+- Full-Screen Windows Desktop UI With Left Sidebar Navigation And Password Keyboard Input Fix
+
 ## 1.1.4 (2026-11-07)
 
 - Submit Fix: The App Now Knows When The Official Site Accepted The Application And Shows An Application Submitted Screen

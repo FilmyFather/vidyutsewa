@@ -6,6 +6,8 @@
   'use strict';
   var H = UI._h, t = H.t, esc = H.esc, page = H.page, hdrBack = H.hdrBack, P = window.VSParse, D = window.VSDocs, S = H.S;
   var LOGIN_URL = H.consts.LOGIN_URL, LANG_URL = 'https://wss.mahadiscom.in/wss/wss?uiActionName=getHome&Lang=English';
+  var NEW_CONN_URL = 'https://wss.mahadiscom.in/wss/wss?uiActionName=getNewConnectionRequest&Lang=English';
+  var PD_AMNESTY_URL = 'https://wss.mahadiscom.in/wss/wss?uiActionName=getPDAmnestyGuestUserDetailsLink';
   var NA = null, NAUI = window.NAUI = {};
   var root = function () { return document.getElementById('root'); };
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
@@ -79,8 +81,12 @@
     declare: { ids: ['chkAgreementCondition'], type: 'checkbox', any: ['agree', 'terms and conditions', 'declare', 'declaration', 'accept'], not: ['aadhaar', 'aadhar'] },
     place: { ids: ['txtPlace'], tag: 'input', any: ['place'], notType: NOT_BOX, editable: true },
     submit: { ids: ['SubmitButton'], any: ['submit'], not: ['otp', 'resubmit', 'back', 'reset', 'cancel'], last: true },
-    changeName: { any: ['change of name', 'name change', 'change name'] },
-    addConsumer: { any: ['add consumer', 'add new consumer', 'add account', 'link consumer'] },
+    changeName: { ids: ['btnChangeOfNameRequest'], any: ['change of name', 'name change', 'change name'] },
+    corrAddress: { ids: ['btnCorrectionOfAddress'], any: ['correction of address', 'address correction'] },
+    loadChange: { ids: ['btnNewConnetionRequest'], any: ['change load/demand', 'change load', 'load/demand', 'change laod/demand'] },
+    addConsumer: { ids: ['addButton'], any: ['add consumer', 'add new consumer', 'add account', 'link consumer', 'add'], not: ['address', 'additional'] },
+    addOtpSubmit: { ids: ['btnSubmitOTP'], any: ['submit otp', 'validate otp', 'verify otp'], not: ['resend', 'cancel'] },
+    removeConsumer: { ids: ['removeFromAccountButton'], any: ['remove from account', 'remove'], not: ['cancel'] },
     myAccount: { any: ['my account', 'my accounts', 'consumer list'] },
     pay: { any: ['pay processing fee', 'pay now', 'proceed to pay', 'make payment', 'pay fee', 'pay online', 'payment'], not: ['later', 'cancel', 'history', 'receipt'] },
     viewReceipt: { any: ['view receipt', 'download receipt', 'print receipt', 'receipt'] }
@@ -94,10 +100,11 @@
 
   /* ---------- state ---------- */
   function fresh() {
-    return { step: 'start', mode: 'normal', busy: '', err: '', info: '', diag: [], failed: [], taps: 0,
+    return { step: 'start', service: 'name', mode: 'normal', busy: '', err: '', info: '', diag: [], failed: [], taps: 0,
       fee: S().settings.fee || 0, custMobile: '',
-      login: { user: '', pass: '', remember: false, captcha: '', cap: '', otp: '', needOtp: false, creds: false },
-      accounts: [], sel: '', old: [],
+      login: { user: '', pass: '', remember: false, captcha: '', cap: '', otp: '', needOtp: false, creds: false, showPass: false },
+      accounts: [], sel: '', selectedCnos: {}, old: [], arrears: null,
+      addBox: { open: false, inline: false, cno: '', bu: '', type: '1', bus: [], types: [], otpMode: false, otp: '', msg: '' },
       f: { title: '', first: '', middle: '', last: '', email: '', mobile: '', reason: '', place: '', titles: [], reasons: [], req: {}, siteFull: '', agree: false },
       aad: { consent: false, hasNo: false, optional: false, required: false, waived: false, no: '', otp: '', mob: '', note: '', sent: false, mobile: '', last4: '', mobEdit: false, err: '', msg: '', verified: false, done: false, siteHas: false, tried: 0 },
       cq: '', names: {},
@@ -120,7 +127,23 @@
     if (UI.route === 'na' && NA) return NAUI.back();
     return oldBack();
   };
-  function rerender(keep) { readInputs(); UI.render(keep !== false); bindInputs(); }
+  function captureFocus() {
+    var ae = document.activeElement;
+    if (!ae || !root() || !root().contains(ae)) return null;
+    var dk = ae.getAttribute && ae.getAttribute('data-k');
+    var id = ae.id || '';
+    if (!dk && !id) return null;
+    var s0 = null, s1 = null;
+    try { s0 = ae.selectionStart; s1 = ae.selectionEnd; } catch (e) {}
+    return { dk: dk, id: id, s0: s0, s1: s1 };
+  }
+  function restoreFocus(f) {
+    if (!f || !root()) return;
+    var el = f.dk ? root().querySelector('[data-k="' + f.dk + '"]') : (f.id ? root().querySelector('#' + f.id) : null);
+    if (!el || el.disabled) return;
+    try { el.focus(); if (f.s0 != null && el.setSelectionRange) el.setSelectionRange(f.s0, f.s1 != null ? f.s1 : f.s0); } catch (e) {}
+  }
+  function rerender(keep) { var foc = captureFocus(); readInputs(); UI.render(keep !== false); bindInputs(); if (keep !== false) restoreFocus(foc); }
   NAUI.rerender = rerender;
   function setStep(s, keepErr) { readInputs(); NA.step = s; if (!keepErr) { NA.err = ''; NA.info = ''; } NA.busy = ''; UI.render(false); bindInputs(); }
   function busy(msg) { NA.busy = msg; NA.err = ''; rerender(true); }
@@ -185,7 +208,14 @@
   function privacy() { return '<div class="tiny muted" style="text-align:center">' + t('You Type Captcha, OTP And Aadhaar Here. They Go Only To The Official MSEDCL Site And Are Never Saved.') + '</div>'; }
   function fld(label, key, opts) {
     opts = opts || {};
-    return '<div class="field"><label>' + esc(label) + (opts.req ? ' *' : '') + '</label><input class="inp ' + (opts.mono ? 'mono' : '') + '" data-k="' + key + '" ' + (opts.type ? 'type="' + opts.type + '" ' : '') + (opts.inputmode ? 'inputmode="' + opts.inputmode + '" ' : '') + (opts.max ? 'maxlength="' + opts.max + '" ' : '') + (opts.ph ? 'placeholder="' + esc(opts.ph) + '" ' : '') + 'autocomplete="off" autocapitalize="' + (opts.cap || 'off') + '" value="' + esc(getPath(key)) + '"></div>';
+    if (opts.type === 'password') {
+      var shown = !!(opts.showPass);
+      var toggleFn = opts.toggle || 'NAUI.toggleLoginPass()';
+      return '<div class="field"><label>' + esc(label) + (opts.req ? ' *' : '') + '</label><div class="inprow">' +
+        '<input class="inp ' + (opts.mono ? 'mono' : '') + '" data-k="' + key + '" ' + (opts.id ? 'id="' + opts.id + '" ' : '') + 'type="' + (shown ? 'text' : 'password') + '" autocomplete="off" autocapitalize="off" spellcheck="false" ' + (opts.ph ? 'placeholder="' + esc(opts.ph) + '" ' : '') + 'value="' + esc(getPath(key)) + '">' +
+        '<button type="button" class="btn ghost sm" tabindex="-1" aria-label="' + t(shown ? 'Hide Password' : 'Show Password') + '" onclick="' + toggleFn + '">' + ic('eye', 16) + '</button></div></div>';
+    }
+    return '<div class="field"><label>' + esc(label) + (opts.req ? ' *' : '') + '</label><input class="inp ' + (opts.mono ? 'mono' : '') + '" data-k="' + key + '" ' + (opts.id ? 'id="' + opts.id + '" ' : '') + (opts.type ? 'type="' + opts.type + '" ' : '') + (opts.inputmode ? 'inputmode="' + opts.inputmode + '" ' : '') + (opts.max ? 'maxlength="' + opts.max + '" ' : '') + (opts.ph ? 'placeholder="' + esc(opts.ph) + '" ' : '') + 'autocomplete="off" autocapitalize="' + (opts.cap || 'off') + '" value="' + esc(getPath(key)) + '"></div>';
   }
   function getPath(key) { var o = NA, p = key.split('.'); for (var i = 0; i < p.length; i++) o = o ? o[p[i]] : ''; return o == null ? '' : o; }
   function tick(key, label, on) { return '<div class="check ' + (on ? 'on' : '') + '" onclick="NAUI.tickK(\'' + key + '\')"><span class="box">' + (on ? ic('check', 14) : '') + '</span><span>' + label + '</span></div>'; }
@@ -197,42 +227,69 @@
     if (!NA) NA = fresh();
     var s = NA.step, body = '', title = t('New Application');
     var R = NAUI.views;
-    if (R[s]) { var v = R[s](); body = v.body; title = v.title || title; if (body.indexOf('class="fbrow"') < 0) body += fallbackLink(); }
+    if (R[s]) { var v = R[s](); body = v.body; title = v.title || title; if (s !== 'start' && s !== 'arrears' && body.indexOf('class="fbrow"') < 0) body += fallbackLink(); }
     return page(head(title), body, false);
   };
   NAUI.views = {};
   NAUI.tap = function () { NA.taps++; clearTimeout(NAUI._tt); NAUI._tt = setTimeout(function () { NA.taps = 0; }, 2500); if (NA.taps >= 5) { NA.taps = 0; NAUI.diag(); } };
 
-  /* ---- start: type choice ---- */
+  /* ---- start: clean 5-service New Application screen (v1.2.0) ---- */
+  function svcCard(title, sub, badge, badgeCls, onclick) {
+    return '<div class="card modecard svc-card" style="margin:0;cursor:pointer" onclick="' + onclick + '">' +
+      '<div class="grow"><div class="row between" style="gap:8px;align-items:flex-start"><b>' + esc(title) + '</b><span class="chip ' + badgeCls + '" style="flex:none">' + esc(badge) + '</span></div>' +
+      '<div class="tiny muted" style="margin-top:5px">' + esc(sub) + '</div></div></div>';
+  }
   NAUI.views.start = function () {
-    var shop = S().settings.mode === 'shop';
-    function opt(key, title, sub) { var on = NA.mode === key; return '<div class="card modecard ' + (on ? 'sel' : '') + '" style="margin:0" onclick="NAUI.setMode(\'' + key + '\')"><div class="grow"><b>' + title + '</b><div class="tiny muted">' + sub + '</div></div>' + (on ? ic('check', 20, ' style="stroke:var(--acc)"') : '') + '</div>'; }
-    var body = '<div class="card glow"><b>' + t('Apply For Change Of Name') + '</b><div class="small muted" style="margin-top:4px">' + t('The Whole Application Is Done Inside This App. The Official MSEDCL Site Runs Quietly Behind It.') + '</div></div>' +
-      '<div class="field"><label>' + t('Application Type') + '</label><div style="display:flex;flex-direction:column;gap:8px">' +
-      opt('normal', t('Normal - Agreement + Form X'), t('Agreement And Form X Are Both Mandatory.')) +
-      opt('spell', t('Spelling Correction - 1 PDF'), t('Only One PDF Is Uploaded When The Reason Is A Spelling Correction.')) + '</div></div>' +
-      fld(t('Customer Mobile (For WhatsApp, Optional)'), 'custMobile', { mono: 1, inputmode: 'tel', max: 10 }) +
-      (shop ? fld(t('Service Fee (\u20B9)'), 'fee', { inputmode: 'numeric' }) : '') +
-      privacy() +
-      '<button class="btn pri" onclick="NAUI.begin()">' + t('Start') + ' ' + ic('right', 18) + '</button>' +
-      '<div class="tiny muted" style="text-align:center;cursor:pointer" onclick="UI.go(\'newapp\')">' + t('Use Manual Mode (Official Page)') + '</div>';
+    var body = '<div class="svc-grid">' +
+      svcCard(t('Apply For Change Of Name'), t('Tap To Open MSEDCL Login Directly & Start Name Change.'), t('Direct Login') + ' \u2192', 'c-c', "NAUI.startService('name')") +
+      svcCard(t('Apply For Correction Of Address'), t('Tap To Open MSEDCL Login Directly & Fix Bill Address.'), t('Direct Login') + ' \u2192', 'c-c', "NAUI.startService('address')") +
+      svcCard(t('Apply For Change Load / Demand'), t('Tap To Open MSEDCL Login Directly & Update Sanctioned Load.'), t('Direct Login') + ' \u2192', 'c-c', "NAUI.startService('load')") +
+      '</div><div class="sec" style="margin-top:4px">' + t('Guest Services (No Login Needed)') + '</div><div class="svc-grid">' +
+      svcCard(t('New Connection Request'), t('Opens Official Guest New Connection Request Directly.'), t('No Login Needed'), 'c-g', "NAUI.openGuestService('newconn')") +
+      svcCard(t('PD Amnesty Scheme'), t('Opens Official Guest PD Amnesty Scheme Directly.'), t('No Login Needed'), 'c-g', "NAUI.openGuestService('pdamnesty')") +
+      '</div>';
     return { body: body, title: t('New Application') };
   };
   NAUI.setMode = function (m) { readInputs(); NA.mode = m; rerender(true); };
-  NAUI.begin = function () { readInputs(); NA.custMobile = String(NA.custMobile || '').replace(/\D/g, '').slice(0, 10); NA.fee = parseInt(NA.fee, 10) || 0; NAUI.toLogin(); };
+  NAUI.startService = function (svc) {
+    if (!NA) NA = fresh();
+    NA.service = svc || 'name';
+    NA.arrears = null;
+    NAUI.toLogin();
+  };
+  NAUI.openGuestService = function (kind) {
+    var url = kind === 'pdamnesty' ? PD_AMNESTY_URL : NEW_CONN_URL;
+    UI.official(url, 'guest', kind);
+  };
+  NAUI.begin = function () { NAUI.startService('name'); };
+  NAUI.toggleLoginPass = function () {
+    readInputs();
+    NA.login.showPass = !NA.login.showPass;
+    rerender(true);
+  };
 
   /* ---- login ---- */
   NAUI.toLogin = async function () {
     NA.step = 'login'; NA.login.captcha = ''; NA.login.cap = ''; NA.login.needOtp = false; NA.login.otp = '';
-    busy(t('Opening The Official Login Page...'));
     try {
       var c = await Native.call('credGet').catch(function () { return null; });
-      if (c && c.user) { NA.login.user = c.user; NA.login.pass = c.pass || ''; NA.login.remember = true; NA.login.creds = true; }
+      if (c && c.user) {
+        NA.login.user = c.user;
+        NA.login.pass = c.pass || '';
+        NA.login.remember = true; NA.login.creds = true;
+      }
+    } catch (e) {}
+    NA.busy = t('Opening The Official Login Page...'); NA.err = '';
+    UI.render(false); bindInputs();
+    try {
       await Drv.reset();
-      await Drv.load(LANG_URL).catch(function () {});   // the site opens in Marathi on a fresh session: ask for English first
+      await Drv.load(LANG_URL).catch(function () {});
       await Drv.load(LOGIN_URL);
       await loadCaptcha();
-      NA.busy = ''; rerender(false);
+      NA.busy = '';
+      var foc = captureFocus();
+      rerender(true);
+      if (foc) restoreFocus(foc);
     } catch (e) { fail(t('Could Not Open The Official Login Page') + ': ' + (e.message || e)); }
   };
   async function loadCaptcha() {
@@ -248,22 +305,31 @@
     readInputs(); busy(t('Getting A New Captcha...'));
     var old = NA.login.cap;
     await Drv.d('refreshCaptcha');
-    for (var k = 0; k < 6; k++) { await sleep(700); var c = await Drv.d('captcha').catch(function () { return null; }); if (c && c.ok && c.dataUrl !== old) { NA.login.cap = c.dataUrl; break; } }   // the site redraws the captcha itself
+    for (var k = 0; k < 6; k++) { await sleep(700); var c = await Drv.d('captcha').catch(function () { return null; }); if (c && c.ok && c.dataUrl !== old) { NA.login.cap = c.dataUrl; break; } }
     if (NA.login.cap === old) await loadCaptcha();
     NA.login.captcha = ''; NA.busy = ''; rerender(true);
   };
+  function serviceLabel() {
+    if (NA.service === 'address') return t('Correction Of Address');
+    if (NA.service === 'load') return t('Change Load / Demand');
+    return t('Change Of Name');
+  }
   NAUI.views.login = function () {
-    var L = NA.login, cap = L.cap ? '<img src="' + L.cap + '" style="height:54px;border-radius:8px;background:#fff;image-rendering:auto" alt="captcha">' : '<div class="small muted">' + t('Captcha Not Loaded') + '</div>';
-    var body = stepsBar() + '<div class="card"><div class="row"><span class="acc">' + ic('lock', 18) + '</span><div class="small"><b>' + t('Login To MSEDCL (WSS)') + '</b><div class="muted tiny">' + t('Same User Name And Password As The Official Website.') + '</div></div></div></div>' + errBox() + infoBox() + busyBox();
+    var L = NA.login;
+    var cap = L.cap ? '<img src="' + L.cap + '" alt="Captcha" style="height:56px;border-radius:8px;background:#fff;padding:4px;border:1px solid var(--line)">'
+      : '<div class="small muted">' + t('Captcha Did Not Load. Tap New Or Open Official Page.') + '</div>';
+    var body = stepsBar() + '<div class="card"><div class="row"><span class="acc">' + ic('lock', 18) + '</span><div class="small"><b>' + t('Login To MSEDCL (WSS)') + ' \u2022 ' + esc(serviceLabel()) + '</b><div class="tiny muted">' +
+      (L.creds && L.user && L.pass ? t('Auto-Filled From Settings — Just Enter Captcha & OTP.') : t('Your Existing Mahavitaran Web Self Service Account.')) + '</div></div></div></div>' + errBox() + busyBox();
     if (L.needOtp) {
-      body += '<div class="card">' + (L.otpTo ? '<div class="tiny muted">' + t('OTP Sent To') + '</div><div class="small" style="font-weight:700;margin-bottom:6px">' + esc(L.otpTo) + '</div>' : '') + '<div class="small">' + esc(L.otpMsg || t('The Official Site Sent An OTP To The Registered Mobile.')) + '</div></div>' + fld(t('OTP'), 'login.otp', { mono: 1, inputmode: 'numeric', max: 8 }) +
+      body += '<div class="card glow">' + (L.otpTo ? '<div class="tiny muted">' + t('OTP Sent To') + '</div><div class="small" style="font-weight:700;margin-bottom:6px">' + esc(L.otpTo) + '</div>' : '') + '<div class="small">' + esc(L.otpMsg || t('The Official Site Sent An OTP To The Registered Mobile.')) + '</div></div>' + fld(t('OTP'), 'login.otp', { mono: 1, inputmode: 'numeric', max: 8 }) +
         '<button class="btn pri" ' + (NA.busy ? 'disabled' : '') + ' onclick="NAUI.doLogin()">' + t('Verify OTP And Login') + '</button>';
     } else {
-      body += fld(t('User Name'), 'login.user', { cap: 'off' }) + fld(t('Password'), 'login.pass', { type: 'password' }) +
+      body += fld(t('User Name'), 'login.user', { id: 'login-user', cap: 'off' }) +
+        fld(t('Password'), 'login.pass', { id: 'login-pass', type: 'password', showPass: L.showPass, toggle: 'NAUI.toggleLoginPass()' }) +
         '<div class="field"><label>' + t('Captcha') + '</label><div class="row">' + cap + '<button class="btn ghost sm" onclick="NAUI.newCaptcha()">' + ic('refresh', 15) + t('New') + '</button></div></div>' +
         fld(t('Type The Captcha'), 'login.captcha', { max: 8, cap: 'characters' }) +
-        tick('login.remember', t('Remember On This Phone (Secure Storage)'), L.remember) +
-        '<div class="tiny muted">' + t('Saved Only On This Device, Locked By Android Security. Never Sent Anywhere Except The Official Site.') + '</div>' +
+        tick('login.remember', t('Save Login Details On This Device (Auto-Login)'), L.remember) +
+        '<div class="tiny muted">' + t('Saved Only On This Device In Secure Storage. You Can Also Update It Anytime In Settings.') + '</div>' +
         '<button class="btn pri" ' + (NA.busy ? 'disabled' : '') + ' onclick="NAUI.doLogin()">' + t('Login') + '</button>' +
         (L.creds ? '<button class="btn ghost sm" onclick="NAUI.forgetCreds()">' + ic('trash', 14) + t('Forget Saved Login') + '</button>' : '');
     }
@@ -383,27 +449,45 @@
     if (w.kind === 'accounts') return w;
     var b = await Drv.d('hasButton', SP.myAccount);
     if (b && b.ok) { await act('open My Account', function () { return Drv.d('click', SP.myAccount); }, 7000); w = await classify(); }
+    if (w.kind !== 'accounts') {
+      var s = await Drv.seq();
+      await Drv.ev('history.back()').catch(function () {});
+      await Drv.waitNav(s, 5000).catch(function () {});
+      await sleep(400);
+      w = await classify();
+    }
     return w;
   }
   NAUI.toAccounts = async function () {
-    NA.step = 'accounts'; busy(t('Reading Your Consumer List...'));
+    NA.step = 'accounts'; NA.selectedCnos = {}; NA.arrears = null;
+    busy(t('Reading Your Consumer List...'));
     try {
       var w = await ensureAccounts();
       if (w.kind === 'login') { NA.err = t('Session Expired. Please Login Again.'); return NAUI.toLogin(); }
       NA.accounts = w.cons.map(function (c) { return { cno: c.cno, text: c.text, cells: c.cells, name: c.name || '' }; });
-      diag('page', 'accounts', NA.accounts.length > 0, NA.accounts.length + ' consumers; page=' + w.kind + '; names from the list: ' + NA.accounts.filter(function (c) { return c.name; }).length);
+      var ai = await Drv.d('addConsumerInfo').catch(function () { return null; });
+      if (ai) {
+        NA.addBox.inline = !!ai.inline;
+        NA.addBox.bus = ai.bus || [];
+        NA.addBox.types = ai.types || [];
+        NA.addBox.otpMode = !!ai.otpVisible;
+        if (!NA.addBox.type && NA.addBox.types.length) NA.addBox.type = NA.addBox.types[0].v;
+      }
+      diag('page', 'accounts', NA.accounts.length > 0, NA.accounts.length + ' consumers; page=' + w.kind + '; inlineAdd=' + !!(ai && ai.inline) + '; names from the list: ' + NA.accounts.filter(function (c) { return c.name; }).length);
       NA.busy = ''; setTimeout(function () { NAUI.loadNames(); }, 50);
       if (!NA.accounts.length) { NA.err = t('No Consumer List Found On This Page.') + ' ' + t('Add A Consumer Or Open The Official Page.'); }
       rerender(false);
     } catch (e) { fail(e.message || String(e)); }
   };
-  /* consumer rows: NAME (bold) + number + the grey billing unit line. The name comes from the list itself (the official page keeps it in the number cell's tooltip)
-   * or, when that is missing, from the official app's bill service, 4 numbers at a time, kept in memory only for this visit. */
   function nameOf(c) { var n = NA.names && NA.names[c.cno]; return c.name || (n && n.name) || ''; }
+  function selectedCount() { return Object.keys(NA.selectedCnos || {}).filter(function (k) { return NA.selectedCnos[k]; }).length; }
   function acctRow(c) {
-    var on = NA.sel === c.cno, nm = nameOf(c), st = NA.names[c.cno] && NA.names[c.cno].st, cells = (c.cells || []).filter(function (x) { return x !== c.cno && x !== nm; }).slice(0, 3);
+    var on = NA.sel === c.cno, chk = !!(NA.selectedCnos && NA.selectedCnos[c.cno]), nm = nameOf(c), st = NA.names[c.cno] && NA.names[c.cno].st, cells = (c.cells || []).filter(function (x) { return x !== c.cno && x !== nm; }).slice(0, 3);
     var nameHtml = nm ? '<b style="display:block;word-break:break-word">' + esc(nm) + '</b>' : (st === 'fail' ? '' : '<span class="skl" style="display:block;height:12px;width:55%;border-radius:6px;background:var(--line);margin:2px 0 4px;opacity:.7"></span>');
-    return '<div class="card modecard ' + (on ? 'sel' : '') + '" style="margin:0 0 8px" onclick="NAUI.pickCons(\'' + c.cno + '\')"><div class="grow">' + nameHtml + '<div class="mono ' + (nm ? 'small' : '') + '" ' + (nm ? '' : 'style="font-weight:700"') + '>' + esc(c.cno) + '</div><div class="tiny muted">' + esc(cells.join(' \u2022 ')) + '</div></div>' + (on ? ic('check', 20, ' style="stroke:var(--acc)"') : '') + '</div>';
+    return '<div class="card modecard ' + (on || chk ? 'sel' : '') + '" style="margin:0 0 8px;gap:10px" onclick="NAUI.pickCons(\'' + c.cno + '\')">' +
+      '<button type="button" class="chk-box ' + (chk ? 'on' : '') + '" aria-label="' + t('Select For Removal') + '" onclick="event.stopPropagation();NAUI.toggleConsChk(\'' + c.cno + '\')">' + (chk ? ic('check', 13) : '') + '</button>' +
+      '<div class="grow">' + nameHtml + '<div class="mono ' + (nm ? 'small' : '') + '" ' + (nm ? '' : 'style="font-weight:700"') + '>' + esc(c.cno) + '</div><div class="tiny muted">' + esc(cells.join(' \u2022 ')) + '</div></div>' +
+      '<button type="button" class="btn ' + (on ? 'pri' : 'out') + ' sm" style="width:auto;min-width:68px" onclick="event.stopPropagation();NAUI.pickCons(\'' + c.cno + '\',true)">' + (on ? ic('check', 14) + ' ' : '') + t('Select') + '</button></div>';
   }
   function consShown() { return P.filterConsumers(NA.accounts.map(function (c) { return { cno: c.cno, name: nameOf(c), cells: c.cells, text: c.text, ref: c }; }), NA.cq).map(function (x) { return x.ref; }); }
   function consListHtml() {
@@ -414,16 +498,86 @@
     var box = root() && root().querySelector('#cons-list'); if (!box) return;
     box.innerHTML = consListHtml();
     var n = root().querySelector('#cons-n'); if (n) n.textContent = consShown().length + ' / ' + NA.accounts.length;
+    var bar = root().querySelector('#cons-bulk'); if (bar) bar.innerHTML = bulkBarInner();
   };
+  function bulkBarInner() {
+    var list = consShown(), selN = selectedCount(), allOn = list.length > 0 && list.every(function (c) { return NA.selectedCnos[c.cno]; });
+    return '<button type="button" class="btn ghost sm" onclick="NAUI.toggleSelectAll()">' +
+      '<span class="chk-box ' + (allOn ? 'on' : '') + '" style="width:18px;height:18px">' + (allOn ? ic('check', 12) : '') + '</span> ' +
+      t('Select All') + (selN ? ' (' + selN + ' ' + t('Selected') + ')' : '') + '</button>' +
+      '<button type="button" id="cons-rem" class="btn bad sm" style="width:auto" ' + (selN && !NA.busy ? '' : 'disabled') + ' onclick="NAUI.removeSelected()">' + ic('trash', 14) + ' ' + t('Remove Selected') + (selN ? ' (' + selN + ')' : '') + '</button>';
+  }
+  function addConsumerCardHtml() {
+    var ab = NA.addBox;
+    if (!ab.open && !ab.otpMode) return '';
+    var buOpts = (ab.bus || []).map(function (b) { return '<option value="' + esc(b.v) + '" ' + (ab.bu === b.v ? 'selected' : '') + '>' + esc(b.t) + '</option>'; }).join('');
+    var typeOpts = (ab.types || []).length ? ab.types.map(function (x) { return '<option value="' + esc(x.v) + '" ' + (ab.type === x.v ? 'selected' : '') + '>' + esc(x.t) + '</option>'; }).join('') : '<option value="1">LT Consumer</option>';
+    return '<div class="card glow" id="add-cons-card"><div class="row between" style="margin-bottom:8px"><b>' + t('Add Consumer To WSS Account') + '</b>' +
+      '<button type="button" class="btn ghost sm" onclick="NAUI.toggleAddBox()">' + ic('x', 14) + '</button></div>' +
+      (ab.msg ? '<div class="small" style="color:var(--acc);margin-bottom:8px">' + esc(ab.msg) + '</div>' : '') +
+      (ab.otpMode
+        ? '<div class="field"><label>' + t('Enter Add-Consumer OTP') + '</label><div class="inprow"><input id="add-otp" class="inp mono" data-k="addBox.otp" inputmode="numeric" maxlength="8" placeholder="OTP" value="' + esc(ab.otp) + '">' +
+          '<button type="button" class="btn pri sm" style="width:auto" ' + (NA.busy ? 'disabled' : '') + ' onclick="NAUI.submitAddOtp()">' + t('Submit OTP') + '</button></div></div>'
+        : '<div class="inprow" style="gap:8px;margin-bottom:8px"><div class="field" style="flex:1"><label>' + t('Consumer Number (12 Digits)') + '</label>' +
+          '<input id="add-cno" class="inp mono" data-k="addBox.cno" inputmode="numeric" maxlength="12" placeholder="000000000000" value="' + esc(ab.cno) + '" oninput="NAUI.onAddCnoInput(this.value)"></div>' +
+          '<div class="field" style="flex:0 0 120px"><label>' + t('Type') + '</label><select class="inp" data-k="addBox.type">' + typeOpts + '</select></div></div>' +
+          (buOpts
+            ? '<div class="field" style="margin-bottom:8px"><label>' + t('Billing Unit') + '</label><select id="add-bu" class="inp" data-k="addBox.bu"><option value="">' + t('Select Billing Unit') + '</option>' + buOpts + '</select></div>'
+            : '<div class="field" style="margin-bottom:8px"><label>' + t('Billing Unit (4 Digits)') + '</label><input id="add-bu" class="inp mono" data-k="addBox.bu" maxlength="6" placeholder="4708" value="' + esc(ab.bu) + '"></div>') +
+          '<button type="button" id="add-cons-go" class="btn pri sm" ' + (NA.busy ? 'disabled' : '') + ' onclick="NAUI.doAddConsumer()">' + ic('plus', 15) + ' ' + t('Add Consumer') + '</button>') +
+      '</div>';
+  }
   NAUI.views.accounts = function () {
-    var A = NA.accounts, body = stepsBar() + '<div class="sec">' + t('Select Consumer') + '</div>' + errBox() + busyBox();
-    if (A.length) body += '<div style="position:sticky;top:0;z-index:6;background:var(--page);padding:4px 0 8px"><div class="row" style="gap:8px;align-items:center"><div class="field" style="flex:1;margin:0"><input id="cons-q" class="inp" data-k="cq" type="search" autocomplete="off" autocapitalize="off" placeholder="' + t('Search By Name Or Consumer Number') + '" value="' + esc(NA.cq) + '"></div><span id="cons-n" class="chip c-c">' + consShown().length + ' / ' + A.length + '</span></div></div>';
+    var A = NA.accounts, body = stepsBar() +
+      '<div class="row between"><div class="sec" style="margin:0">' + t('Manage My Account') + ' (' + A.length + ') \u2022 ' + esc(serviceLabel()) + '</div>' +
+      '<button type="button" class="btn out sm" style="width:auto" ' + (NA.busy ? 'disabled' : '') + ' onclick="NAUI.addConsumer()">' + ic('plus', 15) + ' ' + t('Add Consumer') + '</button></div>' +
+      errBox() + infoBox() + busyBox() + addConsumerCardHtml();
+    if (A.length) {
+      body += '<div style="position:sticky;top:0;z-index:6;background:var(--page);padding:4px 0 8px">' +
+        '<div class="row" style="gap:8px;align-items:center"><div class="field" style="flex:1;margin:0"><input id="cons-q" class="inp" data-k="cq" type="search" autocomplete="off" autocapitalize="off" placeholder="' + t('Search By Name Or Consumer Number') + '" value="' + esc(NA.cq) + '"></div><span id="cons-n" class="chip c-c">' + consShown().length + ' / ' + A.length + '</span></div>' +
+        '<div id="cons-bulk" class="row between" style="margin-top:8px;gap:8px">' + bulkBarInner() + '</div></div>';
+    }
     body += A.length ? '<div id="cons-list">' + consListHtml() + '</div>' : (NA.busy ? '' : '<div class="card empty">' + ic('user', 30) + '<div>' + t('No Consumers Found') + '</div></div>');
-    body += '<button id="cons-go" class="btn pri" ' + (NA.sel && !NA.busy ? '' : 'disabled') + ' onclick="NAUI.openForm()">' + t('Continue') + ' ' + ic('right', 18) + '</button>' +
-      '<button class="btn out" ' + (NA.busy ? 'disabled' : '') + ' onclick="NAUI.addConsumer()">' + ic('plus', 17) + t('Add Consumer') + '</button>' + fallbackLink();
-    return { body: body, title: t('Select Consumer') };
+    body += '<button id="cons-go" class="btn pri" ' + (NA.sel && !NA.busy ? '' : 'disabled') + ' onclick="NAUI.openForm()">' + t('Continue') + ' ' + ic('right', 18) + '</button>' + fallbackLink();
+    return { body: body, title: t('Manage My Account') };
   };
-  NAUI.pickCons = function (cno) { NA.sel = cno; NAUI.refreshCons(); var b = root().querySelector('#cons-go'); if (b) b.disabled = !!NA.busy; };
+  NAUI.pickCons = function (cno, goNow) {
+    NA.sel = cno; NAUI.refreshCons();
+    var b = root().querySelector('#cons-go'); if (b) b.disabled = !!NA.busy;
+    if (goNow && !NA.busy) NAUI.openForm();
+  };
+  NAUI.toggleConsChk = function (cno) {
+    NA.selectedCnos = NA.selectedCnos || {};
+    if (NA.selectedCnos[cno]) delete NA.selectedCnos[cno]; else NA.selectedCnos[cno] = true;
+    NAUI.refreshCons();
+  };
+  NAUI.toggleSelectAll = function () {
+    var list = consShown();
+    var allOn = list.length > 0 && list.every(function (c) { return NA.selectedCnos[c.cno]; });
+    NA.selectedCnos = NA.selectedCnos || {};
+    list.forEach(function (c) { if (allOn) delete NA.selectedCnos[c.cno]; else NA.selectedCnos[c.cno] = true; });
+    NAUI.refreshCons();
+  };
+  NAUI.toggleAddBox = function () {
+    NA.addBox.open = !NA.addBox.open;
+    if (!NA.addBox.open) { NA.addBox.otpMode = false; NA.addBox.msg = ''; }
+    rerender(true);
+  };
+  NAUI.onAddCnoInput = async function (val) {
+    var cno = String(val || '').replace(/\D/g, '').slice(0, 12);
+    NA.addBox.cno = cno;
+    if (cno.length === 12 && !NA.addBox.bu) {
+      try {
+        var b = await VS.fetchBill(cno);
+        if (b && b.ok && b.billingUnit && NA && NA.addBox.cno === cno) {
+          NA.addBox.bu = b.billingUnit;
+          var sel = root() && root().querySelector('#add-bu');
+          if (sel) sel.value = b.billingUnit;
+          toast(t('Billing Unit Detected') + ': ' + b.billingUnit);
+        }
+      } catch (e) {}
+    }
+  };
   var namesToken = 0;
   NAUI.loadNames = async function () {
     if (!NA) return; var me = NA, tok = ++namesToken;
@@ -440,21 +594,150 @@
     if (NA === me && todo.length) diag('page', 'consumer names', got > 0 || !todo.length, got + ' read from the official app service, ' + bad + ' without a name');
   };
   NAUI.addConsumer = async function () {
+    var ai = await Drv.d('addConsumerInfo').catch(function () { return null; });
+    if (ai && ai.inline) {
+      NA.addBox.inline = true;
+      NA.addBox.bus = ai.bus || NA.addBox.bus || [];
+      NA.addBox.types = ai.types || NA.addBox.types || [];
+      NA.addBox.open = true;
+      NA.addBox.otpMode = !!ai.otpVisible;
+      NA.err = '';
+      rerender(true);
+      return;
+    }
     busy(t('Opening Add Consumer...'));
     var a = await act('click Add Consumer', function () { return Drv.d('click', SP.addConsumer); }, 7000);
     if (a.r && a.r.ok === false) return fail(t('Could Not Find The Add Consumer Button'));
     NA.back = 'accounts'; await NAUI.toGeneric(t('Add Consumer'));
   };
+  NAUI.doAddConsumer = async function () {
+    readInputs();
+    var cno = String(NA.addBox.cno || '').replace(/\D/g, '');
+    var bu = String(NA.addBox.bu || '').trim();
+    if (cno.length !== 12) return fail(t('Enter 12-Digit Consumer Number'));
+    if (!bu) return fail(t('Select Billing Unit'));
+    busy(t('Adding Consumer To Account...'));
+    try {
+      if (NA.addBox.type) await Drv.d('setSelectById', 'consumerType', NA.addBox.type).catch(function () {});
+      await Drv.d('fillById', 'consumerNumber', cno);
+      var br = await Drv.d('setSelectById', 'BU', bu).catch(function () { return null; });
+      if (!br || !br.ok) await Drv.d('fillById', 'BU', bu).catch(function () {});
+      var a = await act('click Add (#addButton)', function () { return Drv.d('click', SP.addConsumer); }, 7000);
+      if (a.r && a.r.ok === false) return fail(t('Could Not Find The Add Consumer Button'));
+      var s = await snap(), errs = siteErrors(s, a.msgs);
+      var ai = await Drv.d('addConsumerInfo').catch(function () { return null; });
+      if (ai && ai.otpVisible) {
+        NA.addBox.otpMode = true;
+        NA.addBox.msg = errs[0] || t('OTP Sent To Consumer Registered Mobile. Enter OTP Below.');
+        NA.busy = ''; NA.err = '';
+        diag('page', 'add consumer otp shown', true, 'otp box visible');
+        return rerender(true);
+      }
+      if (errs.length && !/success|added|sent/i.test(errs[0])) return fail(errs[0]);
+      NA.addBox.open = false; NA.addBox.cno = ''; NA.addBox.bu = ''; NA.addBox.otp = ''; NA.addBox.otpMode = false;
+      NA.busy = ''; toast(t('Consumer Added'));
+      return NAUI.toAccounts();
+    } catch (e) { fail(e.message || String(e)); }
+  };
+  NAUI.submitAddOtp = async function () {
+    readInputs();
+    var otp = String(NA.addBox.otp || '').trim();
+    if (!otp) return fail(t('Enter Add-Consumer OTP'));
+    busy(t('Verifying Add-Consumer OTP...'));
+    try {
+      await Drv.d('fillById', 'txtOTP', otp);
+      var a = await act('click Submit OTP (#btnSubmitOTP)', function () { return Drv.d('click', SP.addOtpSubmit); }, 7000);
+      var s = await snap(), errs = siteErrors(s, a.msgs);
+      var ai = await Drv.d('addConsumerInfo').catch(function () { return null; });
+      if (ai && ai.otpVisible && errs.length && !/success|added/i.test(errs[0])) return fail(errs[0]);
+      NA.addBox.open = false; NA.addBox.otpMode = false; NA.addBox.otp = ''; NA.addBox.cno = ''; NA.addBox.msg = '';
+      NA.busy = ''; toast(t('Consumer Added Successfully'));
+      return NAUI.toAccounts();
+    } catch (e) { fail(e.message || String(e)); }
+  };
+  NAUI.removeSelected = async function () {
+    var list = Object.keys(NA.selectedCnos || {}).filter(function (k) { return NA.selectedCnos[k]; });
+    if (!list.length) return;
+    if (!(await H.confirmBox(t('Remove Selected Consumers?'), t('Remove') + ' ' + list.length + ' ' + t('Consumer(s) From Your MSEDCL WSS Account?'), t('Remove'), true))) return;
+    busy(t('Removing Selected Consumers...'));
+    var done = 0, errs = [];
+    for (var i = 0; i < list.length; i++) {
+      var cno = list[i];
+      var s = await Drv.d('selectConsumer', cno).catch(function () { return null; });
+      if (!s || !s.ok) { errs.push(cno); continue; }
+      var a = await act('click Remove (#removeFromAccountButton)', function () { return Drv.d('click', SP.removeConsumer); }, 6000);
+      if (a.r && a.r.ok) done++; else errs.push(cno);
+      await sleep(450);
+    }
+    diag('page', 'bulk remove consumers', done > 0, 'removed ' + done + ' of ' + list.length);
+    NA.selectedCnos = {};
+    if (list.indexOf(NA.sel) >= 0) NA.sel = '';
+    NA.busy = '';
+    if (done) toast(t('Removed') + ' ' + done + ' ' + t('Consumer(s)'));
+    else if (errs.length) NA.err = t('Could Not Remove Selected Consumers. Open Official Page To Check.');
+    return NAUI.toAccounts();
+  };
+
+  /* ---- Arrears & SD Arrears Gate screen (Name / Address / Load) ---- */
+  NAUI.views.arrears = function () {
+    var ar = NA.arrears || { arrears: 0, sdArrears: 0 };
+    var body = stepsBar() +
+      '<div class="card" style="border-color:rgba(239,68,68,.7);background:rgba(239,68,68,.08)">' +
+      '<div class="row" style="gap:8px;color:var(--cr)">' + ic('alert', 22) + '<b style="font-size:16px">' + t('Arrears Pending — Cannot Apply') + '</b></div>' +
+      '<div class="small muted" style="margin-top:6px">' + t('Current Arrears And Security Deposit Arrears Must Be 0 Or Negative Before Applying.') + '</div>' +
+      '<div class="card" style="margin-top:10px;background:var(--bg2)">' +
+      '<div class="row between" style="padding:4px 0"><span class="small">' + t('Current Arrears') + '</span><b class="mono" style="color:' + (ar.arrears > 0 ? 'var(--cr)' : 'var(--cg)') + '">\u20B9' + esc(ar.arrears) + '</b></div>' +
+      '<div class="row between" style="padding:4px 0;border-top:1px solid var(--line)"><span class="small">' + t('Current SD Arrears') + '</span><b class="mono" style="color:' + (ar.sdArrears > 0 ? 'var(--cr)' : 'var(--cg)') + '">\u20B9' + esc(ar.sdArrears) + '</b></div>' +
+      '</div>' +
+      '<div class="small" style="margin-top:10px;font-weight:600;color:var(--cr)">' + t('Arrears Pending — Kindly Pay First And Apply After 24 Hours') + '</div>' +
+      '<div class="inprow" style="margin-top:12px;gap:8px">' +
+      '<button class="btn pri" style="flex:1" onclick="NAUI.payArrearsNow()">' + ic('bill', 17) + ' ' + t('Pay Bill Now') + '</button>' +
+      '<button class="btn out" style="flex:1" onclick="NAUI.backFromArrears()">' + t('OK / Back') + '</button>' +
+      '</div></div>';
+    return { body: body, title: t('Arrears Check') };
+  };
+  NAUI.payArrearsNow = function () {
+    var cno = NA.sel || '';
+    UI.billCno = cno;
+    UI.tab('bill');
+    if (cno) setTimeout(function () { UI.getBill(); }, 60);
+  };
+  NAUI.backFromArrears = async function () {
+    NA.arrears = null;
+    await NAUI.toAccounts();
+  };
+
   NAUI.openForm = async function () {
     if (!NA.sel) return;
-    busy(t('Opening Change Of Name...'));
+    var svc = NA.service || 'name';
+    var btnSpec = svc === 'address' ? SP.corrAddress : (svc === 'load' ? SP.loadChange : SP.changeName);
+    busy(t('Opening') + ' ' + serviceLabel() + '...');
     var s = await Drv.d('selectConsumer', NA.sel);
-    diag('field', 'select consumer', s && s.ok, JSON.stringify(s || {}));
-    if (!s || !s.ok) return fail(t('Could Not Select The Consumer On The Official Page'));
-    var a = await act('click Change Of Name', function () { return Drv.d('click', SP.changeName); }, 10000);
-    if (a.r && a.r.ok === false) return fail(t('Could Not Find The Change Of Name Button'));
+    diag('field', 'select consumer', !!(s && s.ok), JSON.stringify(s));
+    var a = await act('click ' + serviceLabel(), function () { return Drv.d('click', btnSpec); }, 9000);
     var w = null;
-    for (var i = 0; i < 8; i++) { w = await classify(); if (w.kind === 'form') break; await sleep(800); }
+    if (svc === 'name') {
+      for (var i = 0; i < 8; i++) { w = await classify(); if (w.kind === 'form') break; await sleep(800); }
+    } else {
+      await sleep(700);
+      w = await classify();
+    }
+    var ar = await Drv.d('readArrears').catch(function () { return null; });
+    if (ar && ar.found) {
+      var gate = P.checkArrearsGate(ar.arrearsRaw, ar.sdArrearsRaw);
+      diag('page', 'arrears gate', gate.allowed, 'arrears=' + gate.arrears + ', sd=' + gate.sdArrears + ', src=' + ar.src);
+      if (gate.blocked) {
+        NA.arrears = gate;
+        NA.busy = '';
+        return setStep('arrears');
+      }
+    }
+    if (svc !== 'name') {
+      var errsOther = siteErrors(w && w.s, a.msgs);
+      if (errsOther.length && w && w.kind === 'accounts') return fail(errsOther[0]);
+      NA.back = 'accounts';
+      return NAUI.toGeneric(serviceLabel(), t('Complete The Official Form Below Or Tap Open Official Page.'));
+    }
     if (!w || w.kind !== 'form') {
       var errs = siteErrors(w && w.s, a.msgs);
       if (errs.length) return fail(errs[0]);
@@ -901,8 +1184,18 @@
     } catch (e) { fail(e.message || String(e)); }
     NA.step = 'docs'; UI.render(false); bindInputs();
   };
+  NAUI.setDocsMode = function (m) {
+    NA.mode = m;
+    var a = VS.findApp(NA.appNo);
+    if (a) { a.docMode = m; VS.changed(); }
+    NAUI.toDocs();
+  };
   NAUI.views.docs = function () {
-    var body = stepsBar() + '<div class="card glow"><div class="small">' + t('Application Number') + '</div><div class="mono" style="font-size:22px;font-weight:700">' + esc(NA.appNo) + '</div><div class="tiny muted">' + t('Saved In The Applications List.') + '</div></div>' + errBox() + busyBox();
+    var modeSel = '<div class="card"><div class="small muted" style="margin-bottom:6px">' + t('Document Mode') + '</div><div class="seg">' +
+      '<button class="' + (NA.mode !== 'spell' ? 'on' : '') + '" onclick="NAUI.setDocsMode(\'normal\')">' + t('Normal (2 PDFs)') + '</button>' +
+      '<button class="' + (NA.mode === 'spell' ? 'on' : '') + '" onclick="NAUI.setDocsMode(\'spell\')">' + t('Spelling Correction (1 PDF)') + '</button>' +
+      '</div></div>';
+    var body = stepsBar() + modeSel + '<div class="card glow"><div class="small">' + t('Application Number') + '</div><div class="mono" style="font-size:22px;font-weight:700">' + esc(NA.appNo) + '</div><div class="tiny muted">' + t('Saved In The Applications List.') + '</div></div>' + errBox() + busyBox();
     body += '<div class="sec">' + t('Upload Documents') + '</div>';
     if (!NA.slots.length && !NA.busy) body += '<div class="card empty">' + ic('upload', 28) + '<div>' + t('The App Could Not Find The Upload Slots On The Official Page.') + '</div><div class="tiny">' + t('Use Upload Later, Or Open The Official Page.') + '</div></div>';
     body += NA.slots.map(function (sl, i) {
@@ -1209,7 +1502,7 @@
   NAUI.back = function () {
     if (!NA) return oldBack();
     if (NA.busy) { toast(t('Please Wait')); return true; }
-    var s = NA.step, prev = { form: 'accounts', aadhaar: 'form', confirm: 'aadhaar', generic: NA.back || 'accounts', login: 'start', accounts: null };
+    var s = NA.step, prev = { arrears: 'accounts', form: 'accounts', aadhaar: 'form', confirm: 'aadhaar', generic: NA.back || 'accounts', login: 'start', accounts: null };
     if (NA.sub && (s === 'confirm' || s === 'aadhaar' || s === 'form')) { setStep('submitted'); return true; }    // after Submit there is no way back to the form
     if (prev[s]) { setStep(prev[s]); return true; }
     var submitted = !!NA.appNo;

@@ -163,6 +163,12 @@
     if (yymm) return BILL_BASE + 'PreviousBill?cat=LT&cno=' + cno + '&mth=' + yymm;
     return BILL_BASE + 'RecentBill?cat=LT&cno=' + cno + '&lookupPaymentsYN=N&lang=en';
   }
+  function billHistoryUrl(cno) {
+    return BILL_BASE + 'GetBillHistory?consumerno=' + String(cno).trim() + '&cat=LT';
+  }
+  function paymentHistoryUrl(cno) {
+    return BILL_BASE + 'getPaymentHistory?consumerno=' + String(cno).trim() + '&cat=LT';
+  }
   function yymmLabel(yymm) {
     var s = String(yymm || '');
     if (!/^\d{4}$/.test(s)) return s;
@@ -180,6 +186,41 @@
     }
     return out;
   }
+  function parseMoney(val) {
+    if (val === undefined || val === null || val === '') return null;
+    var s = String(val).replace(/[\u20B9,]/g, '').replace(/\b(?:rs\.?|inr)\b/ig, '').trim();
+    var m = s.match(/-?\d+(?:\.\d+)?/);
+    if (!m) return null;
+    var n = parseFloat(m[0]);
+    return isFinite(n) ? n : null;
+  }
+  function parseArrearsAmount(val) {
+    var n = parseMoney(val);
+    return n === null ? 0 : n;
+  }
+  function checkArrearsGate(arrearsVal, sdArrearsVal) {
+    var arrears = parseArrearsAmount(arrearsVal);
+    var sdArrears = parseArrearsAmount(sdArrearsVal);
+    var blocked = arrears > 0 || sdArrears > 0;
+    return { allowed: !blocked, blocked: blocked, arrears: arrears, sdArrears: sdArrears };
+  }
+  function extractSdArrears(j, b) {
+    var cand = [b.sdArrears, b.currentSDArrears, b.securityDepositArrears, b.sdInstallmentAmount, j.sdArrears, j.currentSDArrears];
+    if (j.sdPayments && typeof j.sdPayments === 'object') {
+      if (Array.isArray(j.sdPayments)) {
+        var sum = 0;
+        j.sdPayments.forEach(function (x) { var v = parseMoney(x && (x.arrears || x.amount || x.sdAmount || x.balance)); if (v && v > 0) sum += v; });
+        if (sum > 0) cand.unshift(sum);
+      } else {
+        cand.push(j.sdPayments.sdArrears, j.sdPayments.arrears, j.sdPayments.pendingAmount, j.sdPayments.sdInstallmentAmount, j.sdPayments.amount);
+      }
+    }
+    for (var i = 0; i < cand.length; i++) {
+      var n = parseMoney(cand[i]);
+      if (n !== null) return String(Math.round(n * 100) / 100);
+    }
+    return '0';
+  }
   function parseBill(json) {
     var j = json;
     if (typeof j === 'string') { try { j = JSON.parse(j); } catch (e) { return { ok: false, error: 'Invalid Response From Server' }; } }
@@ -188,19 +229,133 @@
     var b = j.bill || j.billDetails || null;
     if (!b) return { ok: false, error: j.responseStatus && j.responseStatus !== 'SUCCESS' ? ('Server Says: ' + (j.responseMessage || j.responseStatus)) : 'No Bill Found For This Number' };
     function g(k) { var v = b[k]; return v === undefined || v === null ? '' : String(v).trim(); }
+    function gj(k) { var v = j[k]; return v === undefined || v === null ? '' : String(v).trim(); }
     var prompt = g('promptPayAmount'), amt = g('billAmount');
     var discount = '';
     if (prompt && amt && !isNaN(+prompt) && !isNaN(+amt) && +amt > +prompt) discount = String(Math.round((+amt - +prompt) * 100) / 100);
     var doc = b.billDocument || {};
+    var recDoc = b.receiptDocument || j.receiptDocument || {};
+    var mobile = g('mobileNo') || g('mobileNumber') || g('registeredMobile') || g('consumerMobile') || gj('mobileNo') || gj('mobileNumber') || gj('consumerMobile') || '';
+    var address = g('consumerAddress') || g('address') || g('billingAddress') || g('addr') || gj('consumerAddress') || gj('address') || '';
+    var receiptNo = g('receiptNumber') || g('receiptNo') || gj('receiptNumber') || gj('receiptNo') || (j.lastPayment && (j.lastPayment.receiptNo || j.lastPayment.receiptNumber)) || '';
+    var receiptUrl = recDoc.webUrl || recDoc.url || g('receiptUrl') || g('paymentReceiptUrl') || gj('paymentReceiptUrl') || (j.lastPayment && (j.lastPayment.receiptUrl || (j.lastPayment.receiptDocument && j.lastPayment.receiptDocument.webUrl))) || '';
+    var payStatus = (g('paymentStatus') || g('billStatus') || gj('paymentStatus') || '').toLowerCase();
+    var msgText = g('msg');
+    var paid = g('billPaidYN').toUpperCase() === 'Y' || g('paidYN').toUpperCase() === 'Y' || /^paid\b|payment\s*received|already\s*paid/i.test(payStatus + ' ' + msgText) || (!!receiptNo && g('enablePaymentYN').toUpperCase() === 'N');
+    var paidDate = g('paymentDate') || g('paidDate') || (j.lastPayment && (j.lastPayment.paymentDate || j.lastPayment.paidDate)) || '';
+    var sdArrears = extractSdArrears(j, b);
     return {
       ok: true,
       consumerNo: g('consumerNumber'), name: g('consumerName'), billingUnit: g('billingUnit'), billingUnitName: g('billingUnitName'),
       units: g('consumption'), billMonth: g('billMonthYYMM'), billMonthLabel: yymmLabel(g('billMonthYYMM')),
       billDate: g('billDate'), billNumber: g('billNumber'), amount: amt, dueDate: g('dueDate'), afterDueAmount: g('afterDueDateAmount'),
       promptPayDate: g('promptPayDate'), promptPayAmount: prompt, promptDiscount: discount, status: g('consumerStatus'),
-      period: g('billPeriod'), msg: g('msg'), showBill: g('showBillYN') !== 'N',
-      pdfUrl: doc.webUrl || doc.url || '', applicableAmountId: j.applicableAmountId || ''
+      period: g('billPeriod'), msg: msgText, showBill: g('showBillYN') !== 'N', enablePayment: g('enablePaymentYN').toUpperCase() !== 'N',
+      pdfUrl: doc.webUrl || doc.url || '', applicableAmountId: j.applicableAmountId || '',
+      sdArrears: sdArrears, mobile: mobile, address: address,
+      paid: paid, receiptNo: receiptNo, receiptUrl: receiptUrl, paidDate: paidDate
     };
+  }
+  function parseBillHistory(json) {
+    var j = json;
+    if (typeof j === 'string') { try { j = JSON.parse(j); } catch (e) { return []; } }
+    if (!j || typeof j !== 'object') return [];
+    var arr = Array.isArray(j) ? j : (j.billHistory || j.bills || j.billList || j.data || []);
+    if (!Array.isArray(arr)) return [];
+    var out = [];
+    arr.forEach(function (x) {
+      if (!x || typeof x !== 'object') return;
+      var m = String(x.billMonthYYMM || x.billMonth || x.mth || '').trim();
+      if (!/^\d{4}$/.test(m)) return;
+      var doc = x.billDocument || {};
+      var rdoc = x.receiptDocument || {};
+      var amt = x.billAmount != null ? String(x.billAmount).trim() : (x.amount != null ? String(x.amount).trim() : '');
+      var paid = String(x.billPaidYN || x.paidYN || '').toUpperCase() === 'Y' || /paid/i.test(String(x.paymentStatus || x.status || ''));
+      out.push({
+        billMonth: m, billMonthLabel: yymmLabel(m), amount: amt,
+        billDate: String(x.billDate || '').trim(), units: String(x.consumption || x.units || '').trim(),
+        paid: paid, pdfUrl: doc.webUrl || doc.url || x.pdfUrl || '',
+        receiptUrl: rdoc.webUrl || rdoc.url || x.receiptUrl || '', receiptNo: String(x.receiptNo || x.receiptNumber || '').trim()
+      });
+    });
+    return out;
+  }
+  function parsePaymentHistory(json) {
+    var j = json;
+    if (typeof j === 'string') { try { j = JSON.parse(j); } catch (e) { return { paidMonths: {}, items: [] }; } }
+    if (!j || typeof j !== 'object') return { paidMonths: {}, items: [] };
+    var arr = Array.isArray(j) ? j : (j.paymentHistory || j.payments || j.receipts || j.data || []);
+    if (!Array.isArray(arr)) arr = [];
+    var paidMonths = {}, items = [];
+    arr.forEach(function (x) {
+      if (!x || typeof x !== 'object') return;
+      var m = String(x.billMonthYYMM || x.billMonth || x.mth || '').trim();
+      var rdoc = x.receiptDocument || {};
+      var recUrl = rdoc.webUrl || rdoc.url || x.receiptUrl || x.paymentReceiptUrl || '';
+      var recNo = String(x.receiptNo || x.receiptNumber || x.transactionId || '').trim();
+      var amt = String(x.paidAmount || x.amount || x.paymentAmount || '').trim();
+      var dt = String(x.paymentDate || x.paidDate || x.receiptDate || '').trim();
+      var st = String(x.paymentStatus || x.status || 'PAID').trim();
+      var isPaid = !/fail|pend|cancel|reject/i.test(st);
+      var item = { billMonth: m, receiptNo: recNo, receiptUrl: recUrl, amount: amt, paidDate: dt, status: st, paid: isPaid };
+      items.push(item);
+      if (m && isPaid) paidMonths[m] = item;
+    });
+    var first = items.filter(function (i) { return i.paid; })[0] || null;
+    return {
+      paidMonths: paidMonths, items: items,
+      latestReceiptUrl: first ? first.receiptUrl : '',
+      latestReceiptNo: first ? first.receiptNo : '',
+      latestPaidDate: first ? first.paidDate : '',
+      latestPaidAmount: first ? first.amount : ''
+    };
+  }
+  function upcomingBillDate(billDateStr, billPeriodStr) {
+    var mons = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var ts = parseMsedclDate(billDateStr);
+    if (!ts) {
+      // also parse dd-MMM-yy (e.g. 13-Oct-26)
+      var m = String(billDateStr || '').trim().match(/^(\d{1,2})[-\/\s]([A-Za-z]{3})[-\/\s](\d{2,4})$/);
+      if (m) {
+        var mi = mons.map(function (x) { return x.toLowerCase(); }).indexOf(m[2].toLowerCase());
+        var yr = +m[3]; if (yr < 100) yr += 2000;
+        if (mi >= 0) ts = Date.UTC(yr, mi, +m[1]);
+      }
+    }
+    if (!ts) return '';
+    var d = new Date(ts);
+    var stepMonths = /bi.?month|2\s*month/i.test(String(billPeriodStr || '')) ? 2 : 1;
+    var next = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + stepMonths, d.getUTCDate()));
+    var dd = String(next.getUTCDate()).padStart(2, '0');
+    return dd + '-' + mons[next.getUTCMonth()] + '-' + next.getUTCFullYear();
+  }
+  function normCompare(s) {
+    return String(s || '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').replace(/\b(?:MR|MRS|MS|SMT|SHRI|SHREE|M\s*S)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function nameMatchesBill(billName, expectedNewName, oldName) {
+    var bn = normCompare(billName), nn = normCompare(expectedNewName), on = normCompare(oldName);
+    if (!bn) return { status: 'unknown', billName: billName || '' };
+    if (nn) {
+      if (bn === nn || bn.indexOf(nn) >= 0 || nn.indexOf(bn) >= 0) return { status: 'updated', billName: billName };
+      var bWords = bn.split(' ').filter(Boolean), nWords = nn.split(' ').filter(Boolean);
+      var common = nWords.filter(function (w) { return bWords.indexOf(w) >= 0; }).length;
+      if (nWords.length >= 2 && common >= Math.min(2, nWords.length)) return { status: 'updated', billName: billName };
+    }
+    if (on && (bn === on || bn.indexOf(on) >= 0 || on.indexOf(bn) >= 0)) return { status: 'old', billName: billName };
+    return { status: nn ? 'old' : 'unknown', billName: billName };
+  }
+  function addressMatchesBill(billAddr, expectedNewAddr, oldAddr) {
+    var ba = normCompare(billAddr), na = normCompare(expectedNewAddr), oa = normCompare(oldAddr);
+    if (!ba) return { status: 'unknown', billAddress: billAddr || '' };
+    if (na) {
+      if (ba === na || ba.indexOf(na) >= 0 || na.indexOf(ba) >= 0) return { status: 'updated', billAddress: billAddr };
+      var bWords = ba.split(' ').filter(function (w) { return w.length > 2; });
+      var nWords = na.split(' ').filter(function (w) { return w.length > 2; });
+      var common = nWords.filter(function (w) { return bWords.indexOf(w) >= 0; }).length;
+      if (nWords.length >= 2 && common >= Math.ceil(nWords.length * 0.6)) return { status: 'updated', billAddress: billAddr };
+    }
+    if (oa && (ba === oa || ba.indexOf(oa) >= 0)) return { status: 'old', billAddress: billAddr };
+    return { status: na ? 'old' : 'unknown', billAddress: billAddr };
   }
 
   /* ---------- Application ID capture from the official site ---------- */
@@ -448,7 +603,7 @@
     STATUS_URL: STATUS_URL, BILL_HEADERS: BILL_HEADERS, clean: clean, decodeEntities: decodeEntities,
     validConsumerNo: validConsumerNo, validAppId: validAppId, classifyStatus: classifyStatus,
     parseStatusPage: parseStatusPage, statusUrl: statusUrl, aspFormFields: aspFormFields, uploadButton: uploadButton,
-    billUrl: billUrl, parseBill: parseBill, yymmLabel: yymmLabel, prevMonths: prevMonths,
+    billUrl: billUrl, billHistoryUrl: billHistoryUrl, paymentHistoryUrl: paymentHistoryUrl, parseBill: parseBill, parseBillHistory: parseBillHistory, parsePaymentHistory: parsePaymentHistory, parseMoney: parseMoney, parseArrearsAmount: parseArrearsAmount, checkArrearsGate: checkArrearsGate, upcomingBillDate: upcomingBillDate, nameMatchesBill: nameMatchesBill, addressMatchesBill: addressMatchesBill, yymmLabel: yymmLabel, prevMonths: prevMonths,
     findApplicationId: findApplicationId, safeFileName: safeFileName, uploadName: uploadName, docSlots: docSlots, docName: docName, guessSlot: guessSlot, fillTemplate: fillTemplate,
     parseMsedclDate: parseMsedclDate, versionNewer: versionNewer,
     NAME_MAX: NAME_MAX, isMS: isMS, upName: upName, verhoeffValid: verhoeffValid, validAadhaar: validAadhaar, aadhaarWaived: aadhaarWaived, aadhaarReply: aadhaarReply, filterConsumers: filterConsumers, composeName: composeName, nameLength: nameLength, clampName: clampName, validEmail: validEmail, validMobile: validMobile,
