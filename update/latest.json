@@ -1,19 +1,21 @@
 {
-  "latestVersion": "1.1.4",
-  "releasedAt": "2026-11-07",
+  "latestVersion": "1.2.0",
+  "releasedAt": "2026-12-07",
   "graceDays": 15,
   "minSupported": "",
-  "apkUrl": "https://github.com/FilmyFather/vidyutsewa/releases/download/v1.1.4/VidyutSewa-By-Yuvraj-1.1.4.apk",
-  "installerUrl": "https://github.com/FilmyFather/vidyutsewa/releases/download/v1.1.4/VidyutSewa-By-Yuvraj-Setup-1.1.4.exe",
-  "releaseUrl": "https://github.com/FilmyFather/vidyutsewa/releases/tag/v1.1.4",
+  "apkUrl": "https://github.com/FilmyFather/vidyutsewa/releases/download/v1.2.0/VidyutSewa-By-Yuvraj-1.2.0.apk",
+  "installerUrl": "https://github.com/FilmyFather/vidyutsewa/releases/download/v1.2.0/VidyutSewa-By-Yuvraj-Setup-1.2.0.exe",
+  "releaseUrl": "https://github.com/FilmyFather/vidyutsewa/releases/tag/v1.2.0",
   "changelog": [
-    "Submit Fix: The App Now Knows When The Official Site Accepted The Application And Shows An Application Submitted Screen",
-    "Application Number Is Shown Big, With Copy And Open Official Page Buttons",
-    "Submit Can Not Be Tapped Twice: After The First Submit The Button Is Locked To Avoid A Duplicate Application",
-    "Result Unclear Screen: If The Site Shows No Number, The App Says Check Your SMS Instead Of Showing The Old Form Again",
-    "Before Submit The App Checks The Official Page: Declaration Ticked, Place And OTP Filled",
-    "New I Agree To The Terms And Conditions Box On The Last Screen",
-    "Name Does Not Match Aadhaar Now Shows A Clear Message And Takes You Back To Edit The Name",
-    "Login OTP Screen Shows Which Mobile Or Email The OTP Was Sent To"
+    "Clean New Application Screen With Five Services: Change Of Name, Correction Of Address, Change Load Or Demand, New Connection Request And PD Amnesty Scheme",
+    "Direct WSS Login On Name, Address And Load Services, With Guest Services Opening Without Login",
+    "Auto-Login In Settings: Save Or Update MSEDCL Login Username And Password Securely On Your Device",
+    "Fixed Add Consumer Button And Added Multi-Select With Select All To Remove Consumers",
+    "Arrears And Security Deposit Arrears Check Before Applying For Name, Address Or Load Change",
+    "Bill Section Upgrade: Twelve Months Bill History PDFs, Paid Badge With Receipt Download, Security Deposit Arrears, Registered Mobile Call Or WhatsApp PDF And Long-Press Chip Remove",
+    "Official Mahavitaran QR Bill Payment Flow With Five-Minute Timer, Automatic Status Check And Receipt PDF Auto-Save",
+    "Approved Applications Auto-Delete Attached PDFs, Stop Auto Re-Upload, Share A WhatsApp Acknowledgement Card And Check Current Name Or Address On The Latest Bill",
+    "Popup-Safe Auto Re-Upload Fix For Rejected Applications And Clear Or Reset Button For Recent Activity",
+    "Full-Screen Windows Desktop UI With Left Sidebar Navigation And Password Keyboard Input Fix"
   ]
 }
