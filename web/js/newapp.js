@@ -249,6 +249,7 @@
       '</div><div class="sec" style="margin-top:4px">' + t('Guest Services (No Login Needed)') + '</div><div class="svc-grid">' +
       svcCard(t('New Connection Request'), t('Fill The Form In The App, Step By Step. No Login Needed.'), t('No Login Needed'), 'c-g', "NAUI.openGuestService('newconn')") +
       svcCard(t('PD Amnesty Scheme'), t('Fill The Form In The App, Step By Step. No Login Needed.'), t('No Login Needed'), 'c-g', "NAUI.openGuestService('pdamnesty')") +
+      svcCard(t('Mobile Number / Email Update'), t('Fill The Form In The App, Step By Step. No Login Needed.'), t('No Login Needed'), 'c-g', "NAUI.openGuestService('contactupdate')") +
       '</div>';
     return { body: body, title: t('New Application') };
   };
