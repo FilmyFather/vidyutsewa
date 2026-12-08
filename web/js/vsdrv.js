@@ -631,23 +631,27 @@
 
   /* Pick a real option in every doc-type dropdown still showing "--Select--".
    * The official upload page's validators block the upload while these are unselected. */
-  D.selectDocTypes = function () {
-    var picked = 0, kept = 0, sels = Array.prototype.slice.call(document.querySelectorAll('select')).filter(function (el) { return !el.disabled; });
+  D.selectDocTypes = function (pref) {
+    var picked = 0, kept = 0, missing = 0, names = [], re = null;
+    try { if (pref) re = new RegExp(pref, 'i'); } catch (e) { re = null; }
+    var sels = Array.prototype.slice.call(document.querySelectorAll('select')).filter(function (el) { return !el.disabled; });
     var isEmptyOpt = function (o) { return !o || !o.value || o.value === '0' || /^\s*-+\s*select\s*-+\s*$/i.test(o.text || '') || /^\s*select\s*$/i.test(o.text || ''); };
+    var fire = function (el) { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
     sels.forEach(function (el) {
-      var cur = el.options[el.selectedIndex];
-      if (cur && !isEmptyOpt(cur)) { kept++; return; }
-      for (var i = 0; i < el.options.length; i++) {
-        if (!isEmptyOpt(el.options[i])) {
-          el.selectedIndex = i;
-          el.dispatchEvent(new Event('input', { bubbles: true }));
-          el.dispatchEvent(new Event('change', { bubbles: true }));
-          picked++;
-          return;
+      var cur = el.options[el.selectedIndex], i;
+      if (re) {   // a wanted type (e.g. PAN card for a name correction) wins over whatever is selected
+        if (cur && !isEmptyOpt(cur) && re.test(cur.text || '')) { kept++; names.push(cur.text); return; }
+        for (i = 0; i < el.options.length; i++) {
+          if (!isEmptyOpt(el.options[i]) && re.test(el.options[i].text || '')) { el.selectedIndex = i; fire(el); picked++; names.push(el.options[i].text); return; }
         }
+        missing++; return;
+      }
+      if (cur && !isEmptyOpt(cur)) { kept++; names.push(cur.text); return; }
+      for (i = 0; i < el.options.length; i++) {
+        if (!isEmptyOpt(el.options[i])) { el.selectedIndex = i; fire(el); picked++; names.push(el.options[i].text); return; }
       }
     });
-    return { picked: picked, kept: kept, total: sels.length };
+    return { picked: picked, kept: kept, missing: missing, total: sels.length, names: names };
   };
 
   D.reuploadInspect = function () {

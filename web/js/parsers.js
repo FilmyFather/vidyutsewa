@@ -230,7 +230,8 @@
    * (e.g. doc group + subtype like "Certified Copy of Registered Agreement" / "Form X").
    * ASP.NET validators reject the postback when these stay on "--Select--", so an automatic
    * upload must pick a real option for every unselected dropdown. */
-  function selectChoices(html) {
+  function selectChoices(html, pref) {
+    var prefRe = null; try { if (pref) prefRe = new RegExp(pref, 'i'); } catch (e) { prefRe = null; }
     html = String(html || '');
     var out = [], m, re = /<select[^>]*name=["']([^"']+)["'][^>]*>([\s\S]*?)<\/select>/gi;
     while ((m = re.exec(html))) {
@@ -246,9 +247,14 @@
       for (var i = 0; i < opts.length; i++) if (opts[i].selected) { cur = opts[i]; break; }
       if (!cur && opts.length) cur = opts[0]; // ASP.NET renders the current value as selected; default is the first option
       var chosen = null;
-      if (cur && !isEmpty(cur)) chosen = cur; // a real value is already selected: keep it
+      var wantMiss = false;
+      if (prefRe) {   // a wanted type (e.g. PAN card for a name correction) wins over whatever is selected
+        for (var k = 0; k < opts.length; k++) if (!isEmpty(opts[k]) && prefRe.test(opts[k].text)) { chosen = opts[k]; break; }
+        if (!chosen) wantMiss = true;
+      } else if (cur && !isEmpty(cur)) chosen = cur; // a real value is already selected: keep it
       else for (var j = 0; j < opts.length; j++) if (!isEmpty(opts[j])) { chosen = opts[j]; break; }
-      out.push({ name: name, options: opts, needsPick: !(cur && !isEmpty(cur)), chosen: chosen ? chosen.value : null, chosenText: chosen ? chosen.text : '' });
+      var needs = prefRe ? !!chosen && !(cur && cur.value === chosen.value) : !(cur && !isEmpty(cur));
+      out.push({ name: name, options: opts, needsPick: needs, wantMissing: wantMiss, chosen: chosen ? chosen.value : null, chosenText: chosen ? chosen.text : '' });
     }
     return out;
   }
