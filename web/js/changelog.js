@@ -3,11 +3,20 @@
    CHANGELOG.md and the GitHub release notes are generated from it: node tools/gen-changelog.js */
 (function () {
   window.VS_RELEASE = {
-    version: '1.2.2',
+    version: '1.2.3',
     graceDays: 15, // used only if the update manifest has no valid graceDays
     manifestUrl: 'https://raw.githubusercontent.com/FilmyFather/vidyutsewa/main/update/latest.json'
   };
   window.VS_CHANGELOG = [
+  {
+    "v": "1.2.3",
+    "date": "2026-12-08",
+    "items": [
+      "Fixed 1.2.2: Old App-Made Receipt Pictures And Summary Buttons Are Removed, Only The Official Receipt PDF Is Shown",
+      "Old Saved Receipts Are Cleaned On Start And The Official Receipt Is Fetched Again Automatically",
+      "Re-Upload Failure Now Shows What The Official Page Said And The File Size, To Find The Exact Reason"
+    ]
+  },
   {
     "v": "1.2.2",
     "date": "2026-12-08",
