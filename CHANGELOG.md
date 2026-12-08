@@ -2,6 +2,16 @@
 
 Generated from web/js/changelog.js (the same text the app shows in What's New). Newest first.
 
+## 1.2.1 (2026-12-08)
+
+- Mobile Number And Email Update Inside The App, Same Subscription As The Standalone Number Update App
+- Telegram OTP Login With Profile And Application Sync Across Your Devices
+- Fixed Document Upload: Document Types Are Selected Before Files, So Auto Re-Upload After Rejection Works
+- Pay Name-Change Processing Fee By UPI QR Inside The App
+- Receipts Saved As Both Transaction Summary Image And Official Receipt PDF
+- Bill Payment QR Flow: Type The Captcha In The App And The UPI QR Loads Automatically, For Energy Bill And Security Deposit Both
+- Pay Fee Card Shows The Actual Official Demand Amount
+
 ## 1.2.0 (2026-12-05)
 
 - Clean New Application Screen With Five Services: Change Of Name, Correction Of Address, Change Load Or Demand, New Connection Request And PD Amnesty Scheme
