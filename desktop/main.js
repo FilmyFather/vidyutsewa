@@ -75,6 +75,7 @@ async function http(a) {
   headers['User-Agent'] = headers['User-Agent'] && /VidyutSewa/.test(headers['User-Agent']) ? headers['User-Agent'] : UA;
   const opt = { method: a.method || 'GET', headers, redirect: 'follow' };
   if (a.multipart) { const m = multipartBody(a.multipart.fields, a.multipart.files); opt.body = m.body; headers['Content-Type'] = m.type; opt.method = 'POST'; }
+  else if (a.body) { opt.body = a.body; if (!headers['Content-Type']) headers['Content-Type'] = 'application/json'; }
   const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), a.multipart ? 60000 : 30000); opt.signal = ctl.signal;
   try {
     const r = await ses.fetch(a.url, opt);
