@@ -694,7 +694,7 @@
     }
   };
 
-  D.billPayState = function () {
+  D.billPayState = async function () {
     var qrUrl = '', qrFound = false;
     var imgs = Array.prototype.slice.call(document.querySelectorAll('img')).filter(vis);
     for (var i = 0; i < imgs.length; i++) {
@@ -708,7 +708,13 @@
             c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
             qrUrl = c.toDataURL('image/png');
           }
-        } catch (e) { qrUrl = im.src || ''; }
+        } catch (e) { qrUrl = ''; }
+        // cross-origin QR image: canvas is blocked and the app cannot load the bank URL by itself,
+        // so pull the image bytes through this page's own session and hand the app a data URL
+        if (!qrUrl && /^https?:/i.test(im.src || '')) {
+          try { var f = await D.fetchB64(im.src); if (f && f.ok && f.b64) qrUrl = 'data:' + (f.ct || 'image/png') + ';base64,' + f.b64; } catch (e2) {}
+        }
+        if (!qrUrl) qrUrl = im.src || '';
         break;
       }
     }
@@ -770,8 +776,8 @@
     }
     return out;
   };
-  D.billPayDrive = function (payType) {
-    var st = D.billPayState();
+  D.billPayDrive = async function (payType) {
+    var st = await D.billPayState();
     var url = location.href, body = document.body ? document.body.innerText : '';
     var low = body.toLowerCase(), stage = 'unknown';
     var qsa = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)).filter(vis); };
