@@ -233,87 +233,10 @@
         }
       } catch (e) {}
     }
-    if (typeof document !== 'undefined' && window.VSDocs && (rp || ps)) {
-      try {
-        if (rp) {
-          // 1) summary image (Transaction Details style) from the receipt data
-          sumB64 = drawReceiptCard({ title: 'Payment Receipt', sub: 'Transaction Details', foot: 'Copy of the official MSEDCL payment summary. Saved by VidyutSewa By Yuvraj (independent helper app).', rows: [
-            ['Consumer Number', rp.consumerNo || a.consumerNo || '-'],
-            ['Billing Unit', (rp.buSub.split('/')[0] || '').trim() || '-'],
-            ['Consumer Name', rp.newName || rp.oldName || a.newName || '-'],
-            ['Transaction Amount', rp.total || rp.amount || '-'],
-            ['Transaction ID', rp.txnNo || '-'],
-            ['Status', 'Success'],
-            ['Receipt Amount (in Rs.)', amtNum(rp.amount) || '-'],
-            ['Payment Updated Date', rp.receiptDate || '-']
-          ] });
-          if (!pdfB64) {
-            // 2) receipt PDF (View Receipt style) rendered from the official receipt page data
-            var recRows = [
-              ['Receipt No', rp.receiptNo], ['Transaction No', rp.txnNo], ['Transaction Date', rp.receiptDate],
-              ['Consumer No', rp.consumerNo], ['Old Name', rp.oldName], ['New Name', rp.newName],
-              ['Receipt Type', rp.receiptType], ['Mode Of Payment', rp.payMode], ['Gateway Name', rp.gateway],
-              ['Amount', rp.amount], ['Total Amount', rp.total], ['Amount In Words', rp.inWords]
-            ];
-            rp.items.forEach(function (it) { recRows.push([(it.desc || 'Item') + (it.no ? ' (' + it.no + ')' : ''), it.amount]); });
-            imgB64 = drawReceiptCard({ title: 'RECEIPT', sub: rp.receiptType || 'MSEDCL Online Payment', foot: 'This is an automatic electronic generated Receipt for MSEDCL Online Payment. Copy saved by VidyutSewa By Yuvraj (independent helper app).', rows: recRows });
-            pdfB64 = jpegToPdf(imgB64); how = 'page';
-          } else {
-            imgB64 = sumB64;
-          }
-        } else if (ps) {
-          sumB64 = drawReceiptCard({ title: 'Payment Receipt', sub: 'Transaction Details', foot: 'Copy of the official MSEDCL payment summary. Saved by VidyutSewa By Yuvraj (independent helper app).', rows: [
-            ['Consumer Number', ps.consumerNo || a.consumerNo || '-'],
-            ['Billing Unit', ps.billingUnit || '-'],
-            ['Consumer Name', ps.consumerName || a.newName || '-'],
-            ['Transaction Amount', ps.txnAmount || '-'],
-            ['Transaction ID', ps.txnId || '-'],
-            ['Status', ps.status || 'Success'],
-            ['Receipt Amount (in Rs.)', amtNum(ps.receiptAmount) || '-'],
-            ['Payment Updated Date', ps.paymentDate || '-']
-          ] });
-          if (!pdfB64) { imgB64 = sumB64; pdfB64 = jpegToPdf(imgB64); how = 'page'; }
-        }
-      } catch (e) {}
-    }
-    if (!pdfB64 && typeof document !== 'undefined' && window.VSDocs) {
-      try {
-        var rows = [
-          ['Receipt For', 'MSEDCL Change Of Name - Processing Fee'],
-          ['Application ID', a.id],
-          ['Receipt No', a.receiptNo || '-'],
-          ['Receipt Date', a.receiptDate || '-'],
-          ['Amount', a.receiptAmount ? 'Rs. ' + a.receiptAmount : (a.fee ? 'Rs. ' + a.fee : '-')],
-          ['Consumer No', a.consumerNo || '-'],
-          ['Old Name', a.oldName || '-'],
-          ['New Name', a.newName || '-']
-        ];
-        var c = document.createElement('canvas'); c.width = 1000; c.height = 320 + rows.length * 56;
-        var g = c.getContext('2d');
-        g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height);
-        g.fillStyle = '#0b3d6e'; g.fillRect(0, 0, c.width, 110);
-        g.fillStyle = '#ffffff'; g.font = 'bold 34px Arial, sans-serif'; g.fillText('Payment Receipt', 40, 60);
-        g.font = '22px Arial, sans-serif'; g.fillText('Mahavitaran - Change Of Name Fee', 40, 92);
-        g.fillStyle = '#1a1a1a'; g.font = '24px Arial, sans-serif';
-        rows.forEach(function (row, i) {
-          var y = 170 + i * 56;
-          g.fillStyle = '#555'; g.fillText(row[0], 40, y);
-          g.fillStyle = '#111'; g.font = 'bold 24px Arial, sans-serif'; g.fillText(String(row[1]).slice(0, 52), 380, y);
-          g.font = '24px Arial, sans-serif';
-          g.strokeStyle = '#ddd'; g.beginPath(); g.moveTo(40, y + 16); g.lineTo(c.width - 40, y + 16); g.stroke();
-        });
-        g.fillStyle = '#6b7a85'; g.font = '18px Arial, sans-serif';
-        g.fillText('Copy of the official MSEDCL receipt data. Saved by VidyutSewa By Yuvraj (independent helper app).', 40, c.height - 28);
-        imgB64 = String(c.toDataURL('image/jpeg', 0.92)).split(',')[1] || '';
-        sumB64 = imgB64;
-        pdfB64 = jpegToPdf(imgB64);
-        how = 'app';
-      } catch (e) { return false; }
-    }
+    // Only the official receipt PDF is kept. Nothing is drawn by the app.
+    if (how !== 'official') pdfB64 = '';
     if (!pdfB64) return false;
     await Native.call('saveDoc', { id: a.id, slot: 'receiptpdf', name: pdfName, b64: pdfB64 });
-    if (imgB64) await Native.call('saveDoc', { id: a.id, slot: 'receiptimg', name: imgName, b64: imgB64 }).catch(function () {});
-    if (sumB64) await Native.call('saveDoc', { id: a.id, slot: 'receiptsum', name: sumName, b64: sumB64 }).catch(function () {});
     a.receipt = { at: Date.now(), pdfName: pdfName, imgName: imgB64 ? imgName : '', sumName: sumB64 ? sumName : '', txn: (rp && (rp.txnNo || rp.receiptNo)) || a.receiptNo || '', amount: (rp && (rp.total || rp.amount)) || (a.receiptAmount ? 'Rs. ' + a.receiptAmount : (a.fee ? 'Rs. ' + a.fee : '')), status: 'Success', pdfSource: how };
     a.history = a.history || []; a.history.push({ t: Date.now(), text: 'Fee Paid - Receipt Saved' });
     log('receipt', 'Receipt Saved - ' + a.id, a.id);
@@ -383,7 +306,10 @@
       diagLines.push('found ' + insp.fileCount + ' file input(s), ' + insp.btnCount + ' upload btn(s)');
       // Pick the doc-type dropdowns BEFORE attaching files: ASP.NET AutoPostBack on a dropdown
       // reloads the form and would wipe attached files. The video's method selects types first too.
-      var sel = await Native.call('drvEval', { script: 'window.__vsd && __vsd.selectDocTypes ? __vsd.selectDocTypes() : null' }).catch(function () { return null; });
+      var typePref = docMode(a) === 'spell' ? 'pan' : '';   // name correction: the official dropdown needs "PAN card"
+      var sel = await Native.call('drvEval', { script: 'window.__vsd && __vsd.selectDocTypes ? __vsd.selectDocTypes(' + JSON.stringify(typePref) + ') : null' }).catch(function () { return null; });
+      if (typePref && sel && sel.missing) throw new Error('PAN Card Option Not Found In The Document Type Dropdown');
+      if (sel && sel.names && sel.names.length) diagLines.push('doc type: ' + sel.names.join(', '));
       if (sel && sel.picked) {
         diagLines.push('selected ' + sel.picked + ' doc-type dropdown(s)');
         var seqS = await Native.call('drvSeq').catch(function () { return { seq: 0, start: 0 }; });
@@ -460,9 +386,10 @@
         if (btn) fields[btn.name] = btn.value;
         // The upload rows have doc-type dropdowns ("Certified Copy of Registered Agreement", "Form X").
         // Leaving them on "--Select--" makes ASP.NET validation silently reject the postback - pick a real option.
-        var picks = P.selectChoices ? P.selectChoices(page.body) : [];
+        var picks = P.selectChoices ? P.selectChoices(page.body, docMode(a) === 'spell' ? 'pan' : '') : [];
         var unpicked = [];
         for (var sc = 0; sc < picks.length; sc++) {
+          if (picks[sc].wantMissing) throw new Error('PAN Card Option Not Found In The Document Type Dropdown');
           if (picks[sc].needsPick && picks[sc].chosen != null) { fields[picks[sc].name] = picks[sc].chosen; unpicked.push(picks[sc].chosenText || picks[sc].chosen); }
         }
         if (unpicked.length) diagNotes.push('selected doc types: ' + unpicked.join(', '));
@@ -484,9 +411,10 @@
       applyParsed(a, after);
       a.reuploadState = 'done';
       a.reuploadError = '';
+      a.reuploadConfirm = { at: Date.now(), count: (after && after.docsUploaded) || 0, before: beforeCount };
       a.reuploadDiag = diagNotes.join(' | ').slice(0, 300);
       log('reupload', 'Re-Upload Done - ' + a.id, a.id);
-      ev.push({ title: 'Re-Upload Done - ' + a.id, body: docMode(a) === 'spell' ? 'Correction PDF Uploaded Again' : 'Both Documents Uploaded Again' });
+      ev.push({ title: 'Uploaded And Confirmed - ' + a.id, body: 'Official Page Now Shows ' + ((after && after.docsUploaded) || 0) + ' Document(s) (Was ' + beforeCount + ')' });
     } catch (e) {
       a.reuploadState = 'failed'; a.reuploadError = e.message;
       a.reuploadDiag = diagNotes.join(' | ').slice(0, 300);
