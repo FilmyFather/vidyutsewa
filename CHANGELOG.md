@@ -8,6 +8,7 @@ Generated from web/js/changelog.js (the same text the app shows in What's New). 
 - Payment Receipt History By Consumer Number: Last 12 Months With Amount, Date And Receipt PDF From The Official Site
 - Official Pages Now Open In English Instead Of Marathi
 - Fixed Light Bill Payment QR Not Loading In The App
+- Mobile Number And Email Update Now In Guest Services: Opens The Official MSEDCL Consumer Contact Page, No Login Needed
 
 ## 1.2.3 (2026-12-08)
 
