@@ -14,23 +14,23 @@ const J = (x) => JSON.parse(JSON.stringify(x));
 const D = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
 const M = (o) => J(U.parseManifest(JSON.stringify(Object.assign({ latestVersion: '1.1.3', releasedAt: '2026-11-06', graceDays: 15, changelog: ['A'] }, o))));
 
-t('versions: every place agrees on 1.2.1', () => {
-  assert.strictEqual(R.version, '1.2.1');
-  assert.strictEqual(CL[0].v, '1.2.1');
-  assert.strictEqual(JSON.parse(read('desktop/package.json')).version, '1.2.1');
-  assert.ok(/var VERSION = '1\.2\.1';/.test(read('web/js/app.js')));
-  assert.ok(/versionName = "1\.2\.1"/.test(read('android/app/build.gradle.kts')) && /versionCode = 9/.test(read('android/app/build.gradle.kts')));
-  assert.ok(read('android/app/src/main/java/com/filmyfather/vidyutsewa/MainActivity.kt').includes('put("version", "1.2.1")'));
-  assert.ok(['1.1.4', '1.2.0', '1.2.1'].includes(JSON.parse(read('update/latest.json')).latestVersion));   // 1.2.1 only after the release files are up
+t('versions: every place agrees on 1.2.2', () => {
+  assert.strictEqual(R.version, '1.2.2');
+  assert.strictEqual(CL[0].v, '1.2.2');
+  assert.strictEqual(JSON.parse(read('desktop/package.json')).version, '1.2.2');
+  assert.ok(/var VERSION = '1\.2\.2';/.test(read('web/js/app.js')));
+  assert.ok(/versionName = "1\.2\.2"/.test(read('android/app/build.gradle.kts')) && /versionCode = 10/.test(read('android/app/build.gradle.kts')));
+  assert.ok(read('android/app/src/main/java/com/filmyfather/vidyutsewa/MainActivity.kt').includes('put("version", "1.2.2")'));
+  assert.ok(['1.1.4', '1.2.0', '1.2.1', '1.2.2'].includes(JSON.parse(read('update/latest.json')).latestVersion));   // 1.2.1 only after the release files are up
 });
-t('changelog: newest first, all versions 1.0.0..1.2.1, no duplicates', () => {
-  assert.deepStrictEqual(CL.map((e) => e.v), ['1.2.1', '1.2.0', '1.1.4', '1.1.3', '1.1.2', '1.1.1', '1.1.0', '1.0.1', '1.0.0']);
+t('changelog: newest first, all versions 1.0.0..1.2.2, no duplicates', () => {
+  assert.deepStrictEqual(CL.map((e) => e.v), ['1.2.2', '1.2.1', '1.2.0', '1.1.4', '1.1.3', '1.1.2', '1.1.1', '1.1.0', '1.0.1', '1.0.0']);
   for (let i = 1; i < CL.length; i++) assert.ok(U.cmp(CL[i - 1].v, CL[i].v) > 0 && CL[i - 1].date >= CL[i].date);
   CL.forEach((e) => { assert.ok(e.items.length >= 3); assert.ok(U.parseDate(e.date) !== null); });
 });
 t('changelog: every line is Title Case English and has Hindi + Marathi', () => {
   const small = new Set(['a', 'an', 'and', 'at', 'for', 'in', 'is', 'of', 'on', 'or', 'the', 'to', 'by', 'with', 'out', 'up', 'from', 'than', 'if', 'it', 'be', 'are', 'after', 'until', 'unless', 'while', 'into', 'as']);
-  const src = read('web/js/i18n-113.js') + '\n' + read('web/js/i18n-114.js') + '\n' + read('web/js/i18n-120.js') + '\n' + read('web/js/i18n-121.js'), hi = {}, mr = {};
+  const src = read('web/js/i18n-113.js') + '\n' + read('web/js/i18n-114.js') + '\n' + read('web/js/i18n-120.js') + '\n' + read('web/js/i18n-121.js') + '\n' + read('web/js/i18n-122.js'), hi = {}, mr = {};
   const grab = (lang, into) => { const re = new RegExp("I18N\\.extend\\('" + lang + "', (\\{[\\s\\S]*?\\n\\})\\);", 'g'); let m; while ((m = re.exec(src))) Object.assign(into, JSON.parse(m[1])); };
   grab('hi', hi); grab('mr', mr);
   CL.forEach((e) => e.items.forEach((line) => {

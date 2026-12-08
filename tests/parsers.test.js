@@ -466,3 +466,11 @@ t('payment summary page: transaction details + view receipt link', () => {
   assert.strictEqual(s2.viewReceiptPost, 'btnViewReceipt');
   assert.strictEqual(P.parsePaymentSummary('<html><body>nope</body></html>').ok, false);
 });
+
+// 1.2.2: document-type dropdown must prefer the PAN card option
+{
+  const assert2 = require('assert');
+  const html = '<select name="doctype"><option value="0">Select</option><option value="1">Voter ID Card</option><option value="2">Passport</option><option value="3">Driving License</option><option value="4">Sr. Citizens Identity Card</option><option value="5">Collector-Govt Authorized Photo ID</option><option value="6">PAN card</option></select>';
+  const P2 = (typeof P !== 'undefined') ? P : null;
+  if (P2 && P2.selectChoices) { const r = P2.selectChoices(html, /pan/i); assert2.ok(r, 'selectChoices result'); assert2.strictEqual(r[0].chosenText, 'PAN card'); assert2.strictEqual(r[0].chosen, '6'); assert2.strictEqual(r[0].needsPick, true); assert2.strictEqual(P2.selectChoices(html.replace('PAN card','Other'), /pan/i)[0].wantMissing, true); console.log('ok pan pref'); }
+}
