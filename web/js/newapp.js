@@ -7,7 +7,7 @@
   var H = UI._h, t = H.t, esc = H.esc, page = H.page, hdrBack = H.hdrBack, P = window.VSParse, D = window.VSDocs, S = H.S;
   var LOGIN_URL = H.consts.LOGIN_URL, LANG_URL = 'https://wss.mahadiscom.in/wss/wss?uiActionName=getHome&Lang=English';
   var NEW_CONN_URL = 'https://wss.mahadiscom.in/wss/wss?uiActionName=getNewConnectionRequest&Lang=English';
-  var PD_AMNESTY_URL = 'https://wss.mahadiscom.in/wss/wss?uiActionName=getPDAmnestyGuestUserDetailsLink';
+  var PD_AMNESTY_URL = 'https://wss.mahadiscom.in/wss/wss?uiActionName=getPDAmnestyGuestUserDetailsLink&Lang=English';
   var CONTACT_UPDATE_URL = 'https://pro.mahadiscom.in/ConsumerInfo/consumer.jsp';
   var NA = null, NAUI = window.NAUI = {};
   var root = function () { return document.getElementById('root'); };
@@ -1400,20 +1400,31 @@
         var url = dr && dr.opened && dr.opened[dr.opened.length - 1];
         if (url) { var v2 = await Drv.ev('__vsd.fetchB64(' + JSON.stringify(url) + ')').catch(function () { return null; }); if (v2 && v2.ok && (/pdf/i.test(v2.ct || '') || String(atobSafe(v2.b64).slice(0, 4)) === '%PDF')) { pdfB64 = v2.b64; how = 'official'; } }
       }
-      // Only the OFFICIAL receipt PDF is saved. No picture or PDF drawn by the app.
+      // 3) the official Receipt page itself (Receipt.aspx), printed to PDF on the phone - never drawn by the app
+      var pageB64 = '', pageName = 'ReceiptPage_' + NA.appNo + '.pdf';
+      var curUrl = await Drv.ev('location.href').catch(function () { return ''; });
+      if (/Receipt\.aspx/i.test(String(curUrl || ''))) {
+        var pr = await Native.call('printUrlPdf', { url: curUrl, hideJs: "(function(){['divLanguage','divPrint'].forEach(function(i){var e=document.getElementById(i);if(e)e.style.display='none';});})()" }).catch(function () { return null; });
+        if (pr && pr.b64) pageB64 = pr.b64;
+      }
+      // Only OFFICIAL output is saved: the site's own PDF and the official page printed to PDF. Nothing drawn by the app.
       var pick = function (k) { var r0 = rows.filter(function (r) { return k.test(r[0]); })[0]; return r0 ? r0[1] : ''; };
-      if (!pdfB64) {
-        NA.receipt = { rows: rows, how: 'none', pdfName: '', pdfSize: 0, where: '', saveErr: '' };
+      if (!pdfB64 && !pageB64) {
+        NA.receipt = { rows: rows, how: 'none', pdfName: '', pageName: '', pdfSize: 0, where: '', saveErr: '' };
         if (S().settings.notify !== false) Native.call('notify', { title: t('Official Receipt Not Available Yet') + ' - ' + NA.appNo, body: t('Payment Is Done. Open The App And Tap Retry To Fetch The Official Receipt.') }).catch(function () {});
         NA.busy = ''; clearTimeout(pollT); clearInterval(tickT); setStep('receipt');
         return;
       }
       var pdfName = P.receiptName(NA.appNo, 'pdf'), where = {};
-      await Native.call('saveDoc', { id: NA.appNo, slot: 'receiptpdf', name: pdfName, b64: pdfB64 });
-      try { where.pdf = await Native.call('saveDownload', { name: pdfName, b64: pdfB64, mime: 'application/pdf' }); } catch (e) { where.err = e.message; }
-      NA.receipt = { rows: rows, how: 'official', pdfName: pdfName, pdfSize: Math.round(pdfB64.length * 3 / 4), where: where.err ? '' : (where.pdf && where.pdf.where) || '', saveErr: where.err || '' };
+      if (pdfB64) {
+        await Native.call('saveDoc', { id: NA.appNo, slot: 'receiptpdf', name: pdfName, b64: pdfB64 });
+        try { where.pdf = await Native.call('saveDownload', { name: pdfName, b64: pdfB64, mime: 'application/pdf' }); } catch (e) { where.err = e.message; }
+      }
+      if (pageB64) await Native.call('saveDoc', { id: NA.appNo, slot: 'receiptpage', name: pageName, b64: pageB64 });
+      var how2 = pdfB64 ? 'official' : 'official-page';
+      NA.receipt = { rows: rows, how: how2, pdfName: pdfB64 ? pdfName : '', pageName: pageB64 ? pageName : '', pdfSize: Math.round((pdfB64 || pageB64).length * 3 / 4), where: where.err ? '' : (where.pdf && where.pdf.where) || '', saveErr: where.err || '' };
       var a = VS.findApp(NA.appNo);
-      if (a) { a.receipt = { at: Date.now(), imgName: '', pdfName: pdfName, sumName: '', pdfSize: NA.receipt.pdfSize, pdfSource: 'official', txn: pick(/transaction|txn|payment id|receipt/i), amount: pick(/amount/i), status: 'Success' }; a.history = a.history || []; a.history.push({ t: Date.now(), text: 'Fee Paid - Official Receipt Saved' }); VS.changed(); VS.log('added', 'Receipt Saved - ' + a.id, a.id); }
+      if (a) { a.receipt = { at: Date.now(), pdfName: pdfB64 ? pdfName : '', pageName: pageB64 ? pageName : '', pdfSize: NA.receipt.pdfSize, pdfSource: how2, txn: pick(/transaction|txn|payment id|receipt/i), amount: pick(/amount/i), status: 'Success' }; a.history = a.history || []; a.history.push({ t: Date.now(), text: 'Fee Paid - Official Receipt Saved' }); VS.changed(); VS.log('added', 'Receipt Saved - ' + a.id, a.id); }
       if (S().settings.notify !== false) Native.call('notify', { title: t('Receipt Ready') + ' - ' + NA.appNo, body: t('Payment Successful. The Official Receipt PDF Is Saved.') }).catch(function () {});
       NA.busy = ''; clearTimeout(pollT); clearInterval(tickT); setStep('receipt');
     } catch (e) { NA.busy = ''; NA.err = t('Could Not Save The Receipt') + ': ' + (e.message || e); rerender(true); }
@@ -1423,17 +1434,18 @@
     var R = NA.receipt || { rows: [] };
     var head = stepsBar() + errBox() + '<div class="card glow" style="text-align:center"><div class="acc">' + ic('check', 34) + '</div><b>' + t('Payment Successful') + '</b><div class="tiny muted">' + t('Application Number') + ' ' + esc(NA.appNo) + '</div></div>';
     var body;
-    if (R.how !== 'official') {
+    if (R.how === 'none' || !R.how) {
       body = head + '<div class="card small" style="text-align:center"><b>' + t('Official Receipt Not Available Yet') + '</b><div class="tiny muted" style="margin-top:6px">' + t('The Official Site Did Not Give The Receipt PDF Yet. The App Never Makes Its Own Receipt. Tap Retry.') + '</div></div>' +
         '<button class="btn pri" onclick="NAUI.retryReceipt()">' + ic('refresh', 17) + t('Retry') + '</button>' +
         '<button class="btn ghost" style="margin-top:8px" onclick="NAUI.finishLater()">' + t('Done') + '</button>';
     } else {
-      body = head + '<div class="card small"><div class="row">' + ic('file', 16) + '<div class="grow">' + esc(R.pdfName || '') + ' \u2022 ' + D.fmtSize(R.pdfSize || 0) + '</div></div>' +
+      body = head + '<div class="card small"><div class="row">' + ic('file', 16) + '<div class="grow">' + esc(R.pdfName || R.pageName || '') + ' \u2022 ' + D.fmtSize(R.pdfSize || 0) + '</div></div>' +
         '<div class="tiny muted" style="margin-top:6px">' + t('Saved In The Documents Vault') + (R.where ? ' ' + t('And On The Phone') + ': ' + esc(R.where.replace(/\/[^/]*$/, '')) : '') + '</div>' +
         (R.saveErr ? '<div class="tiny" style="color:var(--cr)">' + esc(R.saveErr) + '</div>' : '') +
-        '<div class="tiny acc" style="margin-top:4px">' + t('PDF Is The Official MSEDCL Receipt.') + '</div></div>' +
+        '<div class="tiny acc" style="margin-top:4px">' + t(R.how === 'official' ? 'PDF Is The Official MSEDCL Receipt.' : 'PDF Is The Official MSEDCL Receipt Page, Printed On This Phone.') + '</div></div>' +
         '<button class="btn wa" onclick="NAUI.shareReceipt()">' + ic('wa', 18) + t('Send PDF On WhatsApp') + '</button>' +
-        '<div class="btns2"><button class="btn out" onclick="UI.preview(\'' + NA.appNo + '\',\'receiptpdf\',null,\'' + esc(R.pdfName || '') + '\')">' + ic('eye', 16) + t('View PDF') + '</button></div>' +
+        '<div class="btns2">' + (R.pdfName ? '<button class="btn out" onclick="UI.preview(\'' + NA.appNo + '\',\'receiptpdf\',null,\'' + esc(R.pdfName) + '\')">' + ic('eye', 16) + t('View Receipt PDF') + '</button>' : '') +
+        (R.pageName ? '<button class="btn out" onclick="UI.preview(\'' + NA.appNo + '\',\'receiptpage\',null,\'' + esc(R.pageName) + '\')">' + ic('eye', 16) + t('View Receipt Page PDF') + '</button>' : '') + '</div>' +
         '<button class="btn pri" onclick="NAUI.finishLater()">' + t('Done') + '</button>';
     }
     return { body: body, title: t('Receipt') };
@@ -1441,8 +1453,8 @@
   NAUI.retryReceipt = function () { var x = NA && NA.rcptArgs; if (x) return NAUI.finishReceipt(x[0], x[1]); toast(t('Open The Application And Check Again Later')); };
   NAUI.viewImg = function () { var R = NA && NA.receipt; if (R && R.imgUrl) UI.sheet('<div class="row between"><h3>' + esc(R.imgName) + '</h3><button class="iconbtn" onclick="UI.closeSheet()">' + ic('x') + '</button></div><img src="' + R.imgUrl + '" style="width:100%">'); };
   async function receiptFiles(id) {
-    var i = await Native.call('readDoc', { id: id, slot: 'receiptimg' }), p = await Native.call('readDoc', { id: id, slot: 'receiptpdf' }), out = [];
-    if (i) out.push({ name: i.name, b64: i.b64, mime: 'image/jpeg' }); if (p) out.push({ name: p.name, b64: p.b64, mime: 'application/pdf' }); return out;
+    var p = await Native.call('readDoc', { id: id, slot: 'receiptpdf' }), g = await Native.call('readDoc', { id: id, slot: 'receiptpage' }), out = [];
+    if (p) out.push({ name: p.name, b64: p.b64, mime: 'application/pdf' }); if (g) out.push({ name: g.name, b64: g.b64, mime: 'application/pdf' }); return out;
   }
   NAUI.shareReceiptFor = async function (id, phone) {
     try {
@@ -1457,10 +1469,11 @@
   UI.viewReceiptImg = async function (id) { var i = await Native.call('readDoc', { id: id, slot: 'receiptimg' }); if (i) UI.sheet('<div class="row between"><h3>' + esc(i.name) + '</h3><button class="iconbtn" onclick="UI.closeSheet()">' + ic('x') + '</button></div><img src="data:image/jpeg;base64,' + i.b64 + '" style="width:100%">'); };
   UI.viewReceiptSum = async function (id) { var i = await Native.call('readDoc', { id: id, slot: 'receiptsum' }); if (i) UI.sheet('<div class="row between"><h3>' + esc(i.name) + '</h3><button class="iconbtn" onclick="UI.closeSheet()">' + ic('x') + '</button></div><img src="data:image/jpeg;base64,' + i.b64 + '" style="width:100%">'); };
   UI.receiptCard = function (a) {
-    if (!a || !a.receipt || a.receipt.pdfSource !== 'official') return '';
+    if (!a || !a.receipt || !/^official/.test(a.receipt.pdfSource || '')) return '';
     var r = a.receipt;
     return '<div class="sec">' + t('Payment Receipt') + '</div><div class="card"><div class="row between"><div><b class="small">' + t('Fee Paid') + (r.amount ? ' \u2022 ' + esc(r.amount) : '') + '</b><div class="tiny muted">' + esc(r.txn || '') + ' ' + (r.at ? esc(H.fmtDate(r.at)) : '') + '</div></div><span class="chip c-a">' + ic('check', 12) + ' ' + t('Success') + '</span></div>' +
-      '<div class="row" style="margin-top:8px">' + '<button class="btn ghost sm" onclick="UI.preview(\'' + a.id + '\',\'receiptpdf\',null,\'' + esc(r.pdfName || 'Receipt') + '\')">' + ic('eye', 14) + 'PDF</button>' +
+      '<div class="row" style="margin-top:8px">' + (r.pdfName ? '<button class="btn ghost sm" onclick="UI.preview(\'' + a.id + '\',\'receiptpdf\',null,\'' + esc(r.pdfName) + '\')">' + ic('eye', 14) + ' ' + t('View Receipt PDF') + '</button>' : '') +
+      (r.pageName ? '<button class="btn ghost sm" onclick="UI.preview(\'' + a.id + '\',\'receiptpage\',null,\'' + esc(r.pageName) + '\')">' + ic('eye', 14) + ' ' + t('Receipt Page PDF') + '</button>' : '') +
       '<button class="btn wa sm" onclick="UI.shareReceipt(\'' + a.id + '\')">' + ic('wa', 14) + t('Send On WhatsApp') + '</button></div></div>';
   };
 
