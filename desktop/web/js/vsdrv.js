@@ -629,6 +629,27 @@
     return { closed: closed };
   };
 
+  /* Pick a real option in every doc-type dropdown still showing "--Select--".
+   * The official upload page's validators block the upload while these are unselected. */
+  D.selectDocTypes = function () {
+    var picked = 0, kept = 0, sels = Array.prototype.slice.call(document.querySelectorAll('select')).filter(function (el) { return !el.disabled; });
+    var isEmptyOpt = function (o) { return !o || !o.value || o.value === '0' || /^\s*-+\s*select\s*-+\s*$/i.test(o.text || '') || /^\s*select\s*$/i.test(o.text || ''); };
+    sels.forEach(function (el) {
+      var cur = el.options[el.selectedIndex];
+      if (cur && !isEmptyOpt(cur)) { kept++; return; }
+      for (var i = 0; i < el.options.length; i++) {
+        if (!isEmptyOpt(el.options[i])) {
+          el.selectedIndex = i;
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+          picked++;
+          return;
+        }
+      }
+    });
+    return { picked: picked, kept: kept, total: sels.length };
+  };
+
   D.reuploadInspect = function () {
     var files = Array.prototype.slice.call(document.querySelectorAll('input[type=file]')).filter(function (el) { return !el.disabled; });
     var btns = allButtons().filter(function (b) { return /upload|submit|save|re-?upload/i.test(btnText(b) + ' ' + (b.id || '') + ' ' + (b.name || '')); });
@@ -714,6 +735,86 @@
       hasTerms: !!document.querySelector('input[type=checkbox]'),
       bodySample: clip(body, 600)
     };
+  };
+
+  /* ---- official light-bill payment driver (wss.mahadiscom.in View/Pay Bill -> gateway -> SBIePay QR) ----
+   * The first page has a captcha only the person can solve, so the app fills what it can,
+   * shows the page, and billPayDrive walks the later pages as they appear. */
+  var bpMarks = {};
+  function bpOnce(key, ms, fn) {
+    var n = Date.now();
+    if (bpMarks[key] && n - bpMarks[key] < (ms || 9000)) return false;
+    bpMarks[key] = n; fn(); return true;
+  }
+  function setVal(el, v) {
+    if (!el) return;
+    var proto = el.tagName === 'SELECT' ? window.HTMLSelectElement.prototype : window.HTMLInputElement.prototype;
+    var desc = Object.getOwnPropertyDescriptor(proto, 'value');
+    if (desc && desc.set) desc.set.call(el, v); else el.value = v;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  D.billPayFill = function (cno) {
+    var out = { filled: false, type: false };
+    var inps = Array.prototype.slice.call(document.querySelectorAll('input')).filter(vis);
+    var cnoInp = inps.filter(function (i) { return /consum/i.test((i.id || '') + ' ' + (i.name || '')) && !/captcha/i.test((i.id || '') + ' ' + (i.name || '')); })[0];
+    if (cnoInp && cno) { setVal(cnoInp, cno); out.filled = true; }
+    var sel = Array.prototype.slice.call(document.querySelectorAll('select')).filter(vis)[0];
+    if (sel && !sel.value) {
+      var opt = Array.prototype.slice.call(sel.options).filter(function (o) { return o.value && !/select/i.test(o.text); })[0];
+      if (opt) { setVal(sel, opt.value); out.type = true; }
+    }
+    return out;
+  };
+  D.billPayDrive = function (payType) {
+    var st = D.billPayState();
+    var url = location.href, body = document.body ? document.body.innerText : '';
+    var low = body.toLowerCase(), stage = 'unknown';
+    var qsa = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)).filter(vis); };
+    var btns = function () { return qsa('input[type=submit],input[type=button],button,a').filter(function (b) { return !/cancel|back|reset|logout|home/i.test(txt(b) + ' ' + (b.value || '')); }); };
+    var clickText = function (re, list) {
+      var el = (list || btns()).filter(function (b) { return re.test(txt(b) + ' ' + (b.value || '')); })[0];
+      if (el) { el.click(); return true; }
+      return false;
+    };
+    if (qsa('input').filter(function (i) { return /captcha/i.test((i.id || '') + ' ' + (i.name || '')); }).length && /consumer\s*type|view\s*\/?\s*pay\s*bill/i.test(low)) {
+      stage = 'captcha'; // person types the captcha and taps Submit in the shown page
+    } else if (/processpayment|you have selected to pay/i.test(url + ' ' + low)) {
+      stage = 'gateway';
+      // 1) pick the UPI mode tab, 2) choose the UPI QR option in the bank dropdown, 3) Submit
+      var upiTab = qsa('a,li,div,span,label,input').filter(function (e) { return /^\s*upi\s*$/i.test(txt(e) + ' ' + (e.value || '')); })[0];
+      if (upiTab) bpOnce('gw-tab', 9000, function () { upiTab.click(); });
+      var sel = qsa('select')[0];
+      if (sel) {
+        var opt = Array.prototype.slice.call(sel.options).filter(function (o) { return /upi\s*qr|^\s*qr|sbiepay/i.test(o.text + ' ' + o.value) && o.value; })[0];
+        if (opt && sel.value !== opt.value) bpOnce('gw-opt', 9000, function () { setVal(sel, opt.value); });
+        else if (opt && sel.value === opt.value) bpOnce('gw-sub', 9000, function () { clickText(/^\s*submit\s*$/i); });
+      }
+    } else if (/sbiepay|esecure|payment details|order summary|upi\s*qr/i.test(url + ' ' + clip(low, 1200))) {
+      stage = 'bank';
+      if (!st.qrFound) {
+        var qrOpt = qsa('a,li,div,span,label,button,input').filter(function (e) { return /upi\s*qr|scan.*qr|qr\s*code/i.test(txt(e) + ' ' + (e.value || '')); })[0];
+        if (qrOpt) bpOnce('bank-qr', 9000, function () { qrOpt.click(); });
+      }
+    } else if (/bill\s*amount|amount\s*payable|prompt\s*payment/i.test(low) && document.querySelector('input[type=checkbox]')) {
+      stage = 'bill';
+      var cb = qsa('input[type=checkbox]')[0];
+      if (cb && !cb.checked) cb.click();
+      var pays = btns().filter(function (b) { return /pay\s*now/i.test(txt(b) + ' ' + (b.value || '')); });
+      if (pays.length) {
+        // hops to the nearest ancestor that mentions "security deposit" (cap 4); smaller = belongs to the SD box
+        var sdDepth = function (b) { var p = b; for (var i = 0; i < 4 && p; i++) { p = p.parentElement; if (p && /security\s*deposit/i.test(p.innerText || '')) return i + 1; } return 99; };
+        var pickBtn = pays[0];
+        if (payType === 'sd') {
+          var best = 99; pays.forEach(function (b) { var d = sdDepth(b); if (d < best) { best = d; pickBtn = b; } });
+        } else {
+          var worst = -1; pays.forEach(function (b) { var d = sdDepth(b); if (d > worst) { worst = d; pickBtn = b; } });
+        }
+        bpOnce('bill-pay', 9000, function () { pickBtn.click(); });
+      }
+    }
+    st.stage = stage;
+    return st;
   };
 
   D.drain = function () { var m = D.msgs.slice(); D.msgs.length = 0; return { msgs: m, opened: D.opened.slice() }; };
