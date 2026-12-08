@@ -197,7 +197,7 @@ class MainActivity : Activity() {
         "saveDownload" -> saveDownload(a.getString("name"), Base64.decode(a.getString("b64"), Base64.DEFAULT), a.optString("mime", "application/octet-stream"))
         "storageInfo" -> JSONObject().put("docs", Store.dirSize(File(filesDir, "vault"))).put("cache", Store.dirSize(cacheDir))
         "clearCache" -> { cacheDir.listFiles()?.forEach { it.deleteRecursively() }; runOnUiThread { web.clearCache(true) }; true }
-        "appInfo" -> JSONObject().put("version", "1.2.3").put("platform", "android")
+        "appInfo" -> JSONObject().put("version", "1.2.4").put("platform", "android")
         "drvSeq" -> JSONObject().put("seq", driver.finishSeq).put("start", driver.startSeq)
         "drvWaitNav" -> {
             val seq = a.optInt("seq"); val start = a.optInt("start"); val ms = a.optLong("ms", 8000); val quick = a.optLong("quick", 1800)
@@ -254,6 +254,7 @@ class MainActivity : Activity() {
             "drvHide" -> { driver.hide(); reply(cbId, true) }
             "drvShow" -> driver.show(a.optString("title", "Official Page"), a.optJSONArray("copy") ?: JSONArray()) { reply(cbId, JSONObject().put("closed", true)) }
             "copy" -> { driver.copyText(a.optString("text")); reply(cbId, true) }
+            "printUrlPdf" -> printUrlPdf(a.getString("url"), a.optString("hideJs"), cbId)
             else -> reply(cbId, null, "Unknown Action $method")
         }
     }
@@ -278,6 +279,69 @@ class MainActivity : Activity() {
         i.type = if (mimes.size == 1) mimes.first() else "*/*"; i.putExtra(Intent.EXTRA_TEXT, text); i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         if (pkg != null) { i.setPackage(pkg); try { startActivity(i); return } catch (_: Exception) { i.setPackage(null) } }
         startActivity(Intent.createChooser(i, "Share"))
+    }
+
+    /* Prints an official page (e.g. Receipt.aspx) to a PDF with the phone's own WebView print engine. Nothing is drawn by the app. */
+    private var printCbId: String? = null
+    private var printWv: WebView? = null
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun printUrlPdf(url: String, hideJs: String, cbId: String) {
+        if (printCbId != null) { reply(cbId, null, "Printer Busy"); return }
+        printCbId = cbId
+        var finished = false
+        lateinit var done: (Any?, String?) -> Unit
+        val wv = WebView(this)
+        printWv = wv
+        done = { r, e ->
+            if (!finished) {
+                finished = true
+                val id = printCbId; printCbId = null
+                try { wv.stopLoading(); wv.destroy() } catch (_: Exception) {}
+                printWv = null
+                if (id != null) reply(id, r, e)
+            }
+        }
+        wv.settings.javaScriptEnabled = true
+        wv.settings.domStorageEnabled = true
+        wv.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, u: String) {
+                val print = Runnable {
+                    try {
+                        val file = File(cacheDir, "print-${System.currentTimeMillis()}.pdf")
+                        val adapter = view.createPrintDocumentAdapter("receipt")
+                        val attrs = android.print.PrintAttributes.Builder()
+                            .setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4)
+                            .setResolution(android.print.PrintAttributes.Resolution("r", "r", 300, 300))
+                            .setMinMargins(android.print.PrintAttributes.Margins.NO_MARGINS).build()
+                        val fd = android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_CREATE or android.os.ParcelFileDescriptor.MODE_WRITE_ONLY or android.os.ParcelFileDescriptor.MODE_TRUNCATE)
+                        adapter.onStart()
+                        adapter.onLayout(null, attrs, null, object : android.print.PrintDocumentAdapter.LayoutResultCallback() {
+                            override fun onLayoutFinished(info: android.print.PrintDocumentInfo, changed: Boolean) {
+                                adapter.onWrite(arrayOf(android.print.PageRange.ALL_PAGES), fd, null, object : android.print.PrintDocumentAdapter.WriteResultCallback() {
+                                    override fun onWriteFinished(pages: Array<android.print.PageRange>) {
+                                        adapter.onFinish()
+                                        try { fd.close() } catch (_: Exception) {}
+                                        try {
+                                            val b64 = Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
+                                            done(JSONObject().put("b64", b64).put("pages", info.pageCount), null)
+                                        } catch (e: Exception) { done(null, e.message) } finally { file.delete() }
+                                    }
+                                    override fun onWriteFailed(error: CharSequence?) { adapter.onFinish(); try { fd.close() } catch (_: Exception) {}; file.delete(); done(null, "Print Write Failed") }
+                                })
+                            }
+                            override fun onLayoutFailed(error: CharSequence?) { adapter.onFinish(); try { fd.close() } catch (_: Exception) {}; file.delete(); done(null, "Print Layout Failed") }
+                        }, null)
+                    } catch (e: Exception) { done(null, e.message ?: "Print Failed") }
+                }
+                if (hideJs.isNotBlank()) view.evaluateJavascript(hideJs) { view.postDelayed(print, 800) }
+                else view.postDelayed(print, 1500)
+            }
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (request.isForMainFrame) done(null, "Page Load Failed")
+            }
+        }
+        wv.loadUrl(url)
+        wv.postDelayed({ done(null, "Print Timed Out") }, 60000)
     }
 
     private fun saveDownload(name: String, bytes: ByteArray, mime: String): JSONObject {
@@ -318,6 +382,6 @@ class MainActivity : Activity() {
     companion object {
         const val REQ_FILE = 11; const val REQ_CAMERA = 12; const val REQ_OFFICIAL = 13
         @Volatile var lastCrash = 0L
-        val UI_METHODS = setOf("exit", "openExternal", "theme", "openOfficial", "clearWebSession", "share", "openFile", "biometric", "drvLoad", "drvEval", "drvReset", "drvHide", "drvShow", "copy")
+        val UI_METHODS = setOf("exit", "openExternal", "theme", "openOfficial", "clearWebSession", "share", "openFile", "biometric", "drvLoad", "drvEval", "drvReset", "drvHide", "drvShow", "copy", "printUrlPdf")
     }
 }
