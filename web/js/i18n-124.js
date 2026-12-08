@@ -10,7 +10,10 @@
 "View Receipt PDF": "रसीद PDF देखें",
 "Receipt Page PDF": "रसीद पेज PDF",
 "View Receipt Page PDF": "रसीद पेज PDF देखें",
-"PDF Is The Official MSEDCL Receipt Page, Printed On This Phone.": "यह PDF आधिकारिक MSEDCL रसीद पेज है, इसी फोन पर प्रिंट किया गया।"
+"PDF Is The Official MSEDCL Receipt Page, Printed On This Phone.": "यह PDF आधिकारिक MSEDCL रसीद पेज है, इसी फोन पर प्रिंट किया गया।",
+"Mobile Number And Email Update Now In Guest Services: Opens The Official MSEDCL Consumer Contact Page, No Login Needed": "गेस्ट सर्विस में अब मोबाइल नंबर और ईमेल अपडेट: आधिकारिक MSEDCL कंज्यूमर कॉन्टैक्ट पेज खुलता है, लॉगिन की जरूरत नहीं",
+"Mobile Number / Email Update": "मोबाइल नंबर / ईमेल अपडेट",
+"No Login Needed. Fill The Form Here; It Goes Straight To The Official MSEDCL Page.": "लॉगिन की जरूरत नहीं। फॉर्म यहीं भरें; यह सीधे आधिकारिक MSEDCL पेज पर जाता है।"
 });
   I18N.extend('mr', {
 "Official Receipts Saved Two Ways: The Receipt Page Printed To PDF And The View Receipt PDF, In Old And New Applications Both": "अधिकृत पावती दोन प्रकारांनी सेव्ह होते: Receipt पृष्ठाची PDF प्रिंट आणि View Receipt ची PDF, जुन्या आणि नवीन दोन्ही अर्जांमध्ये",
@@ -22,6 +25,9 @@
 "View Receipt PDF": "पावती PDF पहा",
 "Receipt Page PDF": "पावती पृष्ठ PDF",
 "View Receipt Page PDF": "पावती पृष्ठ PDF पहा",
-"PDF Is The Official MSEDCL Receipt Page, Printed On This Phone.": "ही PDF अधिकृत MSEDCL पावती पृष्ठ आहे, याच फोनवर प्रिंट केलेली."
+"PDF Is The Official MSEDCL Receipt Page, Printed On This Phone.": "ही PDF अधिकृत MSEDCL पावती पृष्ठ आहे, याच फोनवर प्रिंट केलेली.",
+"Mobile Number And Email Update Now In Guest Services: Opens The Official MSEDCL Consumer Contact Page, No Login Needed": "गेस्ट सेवेमध्ये आता मोबाईल नंबर आणि ईमेल अपडेट: अधिकृत MSEDCL कंझ्यूमर कॉन्टॅक्ट पेज उघडते, लॉगिनची गरज नाही",
+"Mobile Number / Email Update": "मोबाईल नंबर / ईमेल अपडेट",
+"No Login Needed. Fill The Form Here; It Goes Straight To The Official MSEDCL Page.": "लॉगिनची गरज नाही. फॉर्म इथेच भरा; तो थेट अधिकृत MSEDCL पेजवर जातो."
 });
 })();
