@@ -19,7 +19,7 @@ object Net {
     class FilePart(val field: String, val name: String, val mime: String, val bytes: ByteArray)
 
     fun request(url: String, method: String = "GET", headers: Map<String, String> = emptyMap(), session: String = "default",
-                form: Map<String, String>? = null, files: List<FilePart>? = null, timeoutMs: Int = 30000): Resp {
+                form: Map<String, String>? = null, files: List<FilePart>? = null, timeoutMs: Int = 30000, rawBody: String? = null): Resp {
         val cm = jar(session)
         var target = url; var redirects = 0; var m = method
         while (true) {
@@ -43,8 +43,10 @@ object Net {
                     files.forEach { f -> w("--$boundary\r\nContent-Disposition: form-data; name=\"${f.field}\"; filename=\"${f.name}\"\r\nContent-Type: ${f.mime}\r\n\r\n"); out.write(f.bytes); w("\r\n") }
                     w("--$boundary--\r\n")
                     c.outputStream.use { it.write(out.toByteArray()) }
+                } else if (rawBody != null) {
+                    if (!headers.keys.any { it.equals("Content-Type", true) }) c.setRequestProperty("Content-Type", "application/json")
+                    c.outputStream.use { it.write(rawBody.toByteArray(Charsets.UTF_8)) }
                 } else {
-                    c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
                     val body = (form ?: emptyMap()).entries.joinToString("&") { URLEncoder.encode(it.key, "UTF-8") + "=" + URLEncoder.encode(it.value, "UTF-8") }
                     c.outputStream.use { it.write(body.toByteArray()) }
                 }

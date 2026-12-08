@@ -183,7 +183,7 @@ class MainActivity : Activity() {
                 val files = mutableListOf<Net.FilePart>(); val fa = mp.optJSONArray("files") ?: JSONArray()
                 for (i in 0 until fa.length()) { val f = fa.getJSONObject(i); files.add(Net.FilePart(f.getString("field"), f.getString("name"), f.optString("mime", "application/pdf"), Base64.decode(f.getString("b64"), Base64.DEFAULT))) }
                 Net.request(a.getString("url"), "POST", headers, a.optString("session", "ui"), fields, files, 60000)
-            } else Net.request(a.getString("url"), a.optString("method", "GET"), headers, a.optString("session", "ui"))
+            } else Net.request(a.getString("url"), a.optString("method", "GET"), headers, a.optString("session", "ui"), null, null, 30000, a.optString("body").ifEmpty { null })
             JSONObject().put("status", r.status).put("contentType", r.contentType)
                 .put("body", if (a.optString("responseType") == "base64") Base64.encodeToString(r.body, Base64.NO_WRAP) else r.text)
         }
@@ -197,7 +197,7 @@ class MainActivity : Activity() {
         "saveDownload" -> saveDownload(a.getString("name"), Base64.decode(a.getString("b64"), Base64.DEFAULT), a.optString("mime", "application/octet-stream"))
         "storageInfo" -> JSONObject().put("docs", Store.dirSize(File(filesDir, "vault"))).put("cache", Store.dirSize(cacheDir))
         "clearCache" -> { cacheDir.listFiles()?.forEach { it.deleteRecursively() }; runOnUiThread { web.clearCache(true) }; true }
-        "appInfo" -> JSONObject().put("version", "1.2.0").put("platform", "android")
+        "appInfo" -> JSONObject().put("version", "1.2.1").put("platform", "android")
         "drvSeq" -> JSONObject().put("seq", driver.finishSeq).put("start", driver.startSeq)
         "drvWaitNav" -> {
             val seq = a.optInt("seq"); val start = a.optInt("start"); val ms = a.optLong("ms", 8000); val quick = a.optLong("quick", 1800)
