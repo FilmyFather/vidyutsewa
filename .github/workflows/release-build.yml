@@ -27,12 +27,12 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
-      - name: Attach APK to release v1.2.2
+      - name: Attach APK to release v1.2.3
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk "VidyutSewa-By-Yuvraj-1.2.2.apk"
-          gh release upload v1.2.2 "VidyutSewa-By-Yuvraj-1.2.2.apk" --clobber
+          cp android/app/build/outputs/apk/release/app-release.apk "VidyutSewa-By-Yuvraj-1.2.3.apk"
+          gh release upload v1.2.3 "VidyutSewa-By-Yuvraj-1.2.3.apk" --clobber
   exe:
     runs-on: windows-latest
     steps:
@@ -45,11 +45,11 @@ jobs:
         run: |
           npm ci
           npm run dist
-      - name: Attach EXE files to release v1.2.2
+      - name: Attach EXE files to release v1.2.3
         working-directory: desktop
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload v1.2.2 "dist/VidyutSewa-By-Yuvraj-Setup-1.2.2.exe" --clobber
-          gh release upload v1.2.2 "dist/VidyutSewa-By-Yuvraj-1.2.2-Windows-Portable.exe" --clobber
+          gh release upload v1.2.3 "dist/VidyutSewa-By-Yuvraj-Setup-1.2.3.exe" --clobber
+          gh release upload v1.2.3 "dist/VidyutSewa-By-Yuvraj-1.2.3-Windows-Portable.exe" --clobber
