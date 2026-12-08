@@ -110,7 +110,8 @@
       '<button class="sb-btn" onclick="UI.drawer(false);UI.startDirectService(\'load\')">' + icon('apps', 18) + '<span>' + t('Change Load / Demand') + '</span></button></div>' +
       '<div class="sb-lbl">' + t('Guest Services (No Login Needed)') + '</div><div class="sb-nav">' +
       '<button class="sb-btn" onclick="UI.drawer(false);NAUI.openGuestService(\'newconn\')">' + icon('ext', 18) + '<span>' + t('New Connection Request') + '</span></button>' +
-      '<button class="sb-btn" onclick="UI.drawer(false);NAUI.openGuestService(\'pdamnesty\')">' + icon('ext', 18) + '<span>' + t('PD Amnesty Scheme') + '</span></button></div>' : '';
+      '<button class="sb-btn" onclick="UI.drawer(false);NAUI.openGuestService(\'pdamnesty\')">' + icon('ext', 18) + '<span>' + t('PD Amnesty Scheme') + '</span></button>' +
+      '<button class="sb-btn" onclick="UI.drawer(false);NAUI.openGuestService(\'contactupdate\')">' + icon('ext', 18) + '<span>' + t('Mobile Number / Email Update') + '</span></button></div>' : '';
     return '<aside class="sidebar' + (mob ? ' drawer' : '') + '"' + (mob ? ' onclick="event.stopPropagation()"' : '') + '><div class="sb-brand"><div class="appic"></div><div class="grow"><b>VidyutSewa</b><div class="tiny muted">By Yuvraj • v' + VERSION + '</div></div></div>' +
       '<div class="sb-lbl">' + t('Navigation') + '</div><div class="sb-nav">' + items.map(function (x) {
         var on = (r === x[0]) || (x[0] === 'apps' && r === 'detail') || (x[0] === 'bill' && r === 'billpay');
