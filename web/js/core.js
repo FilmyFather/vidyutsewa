@@ -28,6 +28,18 @@
         if (state.settings.waTemplate === OLD_TEMPLATE) state.settings.waTemplate = DEFAULT_TEMPLATE;   // older default gets the new Application Type line
       }
     } catch (e) { console.error('load', e); }
+    // 1.2.2: only official receipt PDFs are kept. Old app-drawn receipt records and pictures are removed.
+    try {
+      for (var ri = 0; ri < (state.apps || []).length; ri++) {
+        var ra = state.apps[ri];
+        if (ra.receipt && ra.receipt.pdfSource !== 'official') {
+          await Native.call('deleteDoc', { id: ra.id, slot: 'receiptimg' }).catch(function () {});
+          await Native.call('deleteDoc', { id: ra.id, slot: 'receiptsum' }).catch(function () {});
+          await Native.call('deleteDoc', { id: ra.id, slot: 'receiptpdf' }).catch(function () {});
+          ra.receipt = null; ra.receiptCleaned = Date.now();
+        }
+      }
+    } catch (e) { console.error('receipt cleanup', e); }
     await enforceApprovedCleanup().catch(function () {});
     return state;
   }
@@ -344,6 +356,8 @@
       if (p1.length) diagLines.push('auto-handled ' + p1.length + ' popup(s)');
       var afterHtml = await Native.call('drvEval', { script: 'document.documentElement ? document.documentElement.outerHTML : ""' }).catch(function () { return ''; });
       var after = afterHtml ? P.parseStatusPage(afterHtml) : null;
+      if (after) diagLines.push('driver: docs after ' + after.docsUploaded);
+      var pm0 = pageMsg(afterHtml); if (pm0) diagLines.push('site says: ' + pm0);
       return { tried: true, ok: true, after: after, popups: popups, diag: diagLines };
     } catch (e) {
       diagLines.push('driver err: ' + (e.message || e));
@@ -351,6 +365,14 @@
     }
   }
 
+  function pageMsg(html) {   // what the official page itself says after an upload (validation text, size limits)
+    try {
+      var tx = String(html || '').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
+      var out = [], re = /[^.!?]{0,90}(please select|please choose|select document|only pdf|file size|size should|maximum|max size|not allowed|invalid|already uploaded|mandatory|required|error|failed|unsuccessful)[^.!?]{0,110}/gi, m;
+      while ((m = re.exec(tx)) && out.length < 3) out.push(m[0].trim());
+      return out.join(' / ').slice(0, 260);
+    } catch (e) { return ''; }
+  }
   async function reupload(a, parsed) {
     if (!a || a.status === 'approved' || a.autoReuploadStopped) return [];
     var ev = [{ title: 'Re-Uploading Document - ' + a.id, body: (docMode(a) === 'spell' ? 'Uploading The Correction PDF Again' : 'Uploading Agreement And Form X Again') }];
@@ -401,6 +423,8 @@
         var post = await http(P.statusUrl(a.id), { method: 'POST', multipart: { fields: fields, files: files }, session: 'css' });
         if (post.status >= 400) throw new Error('Upload Rejected By Site (' + post.status + ')');
         after = P.parseStatusPage(post.body);
+        diagNotes.push('file ' + Math.round(files.reduce(function (n, f) { return n + f.b64.length * 3 / 4; }, 0) / 1024) + ' KB, docs before ' + (p.docsUploaded || 0) + ' after ' + after.docsUploaded);
+        var pm = pageMsg(post.body); if (pm) diagNotes.push('site says: ' + pm);
         if (!(after.docsUploaded > (p.docsUploaded || 0))) {
           var chk = await fetchStatus(a.id);
           if (!(chk.docsUploaded > (p.docsUploaded || 0))) throw new Error('Site Did Not Confirm The Upload');
