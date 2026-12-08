@@ -2,7 +2,7 @@ name: test-apk
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -28,3 +28,14 @@ jobs:
         with:
           name: VidyutSewa-test-apk
           path: android/app/build/outputs/apk/release/app-release.apk
+      - name: Publish APK to test-apk-latest branch
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git checkout --orphan test-apk-latest
+          git rm -rf . 2>/dev/null || true
+          mkdir -p apk
+          cp android/app/build/outputs/apk/release/app-release.apk apk/VidyutSewa-test.apk
+          git add apk/VidyutSewa-test.apk
+          git commit -m "Test APK $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push -f origin test-apk-latest
