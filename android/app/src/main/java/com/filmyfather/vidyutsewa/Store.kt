@@ -88,7 +88,7 @@ object Store {
 
     val CHECKER_FIELDS = listOf("status", "rawStatus", "docsUploaded", "lastChecked", "lastError", "history", "approvedAt", "fee", "receiptNo",
         "receiptDate", "consumerNo", "newName", "oldName", "applicationDate", "appliedAt", "reason", "subDivision", "certUrl", "docs", "docsDeleted",
-        "lastReuploadAt", "reuploadState", "reuploadError", "reminded")
+        "lastReuploadAt", "reuploadState", "reuploadError", "reuploadDiag", "reuploadConfirm", "reminded")
 
     fun saveDoc(c: Context, id: String, slot: String, b64: String): Long {
         val f = docFile(c, id, slot); f.parentFile?.mkdirs()

@@ -105,6 +105,30 @@ object Parser {
         return f
     }
 
+    /** Document-type dropdowns on the upload form ("--Select--" fails the site's own validation).
+     *  want = regex of the option to prefer (PAN card for a name correction). Returns the picks as name -> (value, text);
+     *  missing = true when a wanted option is not in the list. */
+    class DocPick(val name: String, val value: String, val text: String, val missing: Boolean)
+    fun pickDocTypes(html: String, want: String): List<DocPick> {
+        val out = mutableListOf<DocPick>()
+        val wantRe = if (want.isNotEmpty()) Regex(want, IC) else null
+        Regex("<select[^>]*name=[\"']([^\"']+)[\"'][^>]*>(.*?)</select>", ICDOT).findAll(html).forEach { s ->
+            val opts = Regex("<option([^>]*)>(.*?)</option>", ICDOT).findAll(s.groupValues[2]).map { o ->
+                val v = decode(Regex("value=[\"']([^\"']*)[\"']", IC).find(o.groupValues[1])?.groupValues?.get(1) ?: "")
+                Triple(v, clean(o.groupValues[2]), o.groupValues[1].contains("selected", true))
+            }.toList()
+            fun empty(t: Triple<String, String, Boolean>) = t.first.isEmpty() || t.first == "-1" || t.first == "0" || Regex("^-*\\s*select\\s*-*$", IC).containsMatchIn(t.second.trim())
+            if (opts.size < 2 || !opts.any { empty(it) }) return@forEach   // only the "--Select--" style dropdowns
+            val cur = opts.firstOrNull { it.third } ?: opts.first()
+            var chosen: Triple<String, String, Boolean>? = null
+            var miss = false
+            if (wantRe != null) { chosen = opts.firstOrNull { !empty(it) && wantRe.containsMatchIn(it.second) }; if (chosen == null) miss = true }
+            else if (empty(cur)) chosen = opts.firstOrNull { !empty(it) }
+            if (chosen != null || miss) out.add(DocPick(s.groupValues[1], chosen?.first ?: "", chosen?.second ?: "", miss))
+        }
+        return out
+    }
+
     fun uploadButton(html: String): Pair<String, String>? {
         Regex("<input([^>]*type=[\"']?(?:submit|button|image)[\"']?[^>]*)>", IC).findAll(html).forEach { m ->
             val name = Regex("name=[\"']([^\"']+)[\"']", IC).find(m.groupValues[1])?.groupValues?.get(1)

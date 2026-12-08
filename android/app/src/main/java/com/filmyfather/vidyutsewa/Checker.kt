@@ -85,12 +85,22 @@ object Checker {
         val spell = a.optString("docMode") == "spell"
         val ev = mutableListOf(Ev("Re-Uploading Document - $id", if (spell) "Uploading The Correction PDF Again" else "Uploading Agreement And Form X Again", id))
         a.put("lastReuploadAt", System.currentTimeMillis())
+        var diag: List<String> = emptyList()
         try {
             val page = Net.request(Parser.statusUrl(id), session = "upload-$id")
             val p = Parser.parse(page.text)
             if (!p.hasUploadForm) throw Exception("Upload Form Not Shown Without Login")
             val fields = Parser.aspFields(page.text)
-            Parser.uploadButton(page.text)?.let { fields[it.first] = it.second }
+            Parser.uploadButton(page.text)?.let { fields[it.first] = it.second; fields["__EVENTTARGET"] = it.first }
+            // The upload form needs a document type. Name correction needs "PAN card"; without a pick the site's own validation rejects the upload.
+            val picks = Parser.pickDocTypes(page.text, if (spell) "pan" else "")
+            val notes = mutableListOf<String>()
+            picks.forEach { pk ->
+                if (pk.missing) throw Exception("PAN Card Option Not Found In The Document Type Dropdown")
+                fields[pk.name] = pk.value; notes.add("doc type: " + pk.text)
+            }
+            notes.add("docs before " + (p.docsUploaded ?: 0))
+            diag = notes
             val files = mutableListOf<Net.FilePart>()
             Store.slotsFor(a).forEachIndexed { i, slot ->
                 val bytes = Store.readDoc(c, id, slot) ?: throw Exception("Saved Documents Missing")
@@ -107,10 +117,13 @@ object Checker {
             }
             apply(a, after)
             a.put("reuploadState", "done"); a.remove("reuploadError")
+            a.put("reuploadDiag", (diag + "docs after " + (after.docsUploaded ?: 0)).joinToString(" | "))
+            a.put("reuploadConfirm", JSONObject().put("at", System.currentTimeMillis()).put("count", after.docsUploaded ?: 0).put("before", before))
             log(d, "reupload", "Re-Upload Done - $id", id)
             ev.add(Ev("Re-Upload Done - $id", if (spell) "Correction PDF Uploaded Again" else "Both Documents Uploaded Again", id))
         } catch (e: Exception) {
             a.put("reuploadState", "failed"); a.put("reuploadError", e.message ?: "Error")
+            a.put("reuploadDiag", ("native " + diag.joinToString(" | ")).take(300))
             log(d, "reupload-failed", "Re-Upload Failed - $id: ${e.message}", id)
             ev.add(Ev("Re-Upload Failed - $id", (e.message ?: "Error") + ". Tap Re-Upload To Do It On The Official Page.", id))
         }
