@@ -8,6 +8,7 @@
   var LOGIN_URL = H.consts.LOGIN_URL, LANG_URL = 'https://wss.mahadiscom.in/wss/wss?uiActionName=getHome&Lang=English';
   var NEW_CONN_URL = 'https://wss.mahadiscom.in/wss/wss?uiActionName=getNewConnectionRequest&Lang=English';
   var PD_AMNESTY_URL = 'https://wss.mahadiscom.in/wss/wss?uiActionName=getPDAmnestyGuestUserDetailsLink';
+  var CONTACT_UPDATE_URL = 'https://pro.mahadiscom.in/ConsumerInfo/consumer.jsp';
   var NA = null, NAUI = window.NAUI = {};
   var root = function () { return document.getElementById('root'); };
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
@@ -109,7 +110,7 @@
       aad: { consent: false, hasNo: false, optional: false, required: false, waived: false, no: '', otp: '', mob: '', note: '', sent: false, mobile: '', last4: '', mobEdit: false, err: '', msg: '', verified: false, done: false, siteHas: false, tried: 0 },
       cq: '', names: {},
       p3: { otp: {}, otpFields: [], sent: false, msg: '', agree: false, place: '', officialTick: '' }, sub: null, submitting: false,
-      appNo: '', slots: [], uploadDone: false, payFee: 0, wait: { until: 0, last: 0, status: '', rows: [] }, receipt: null, gen: null, savedId: '' };
+      appNo: '', slots: [], uploadDone: false, payFee: 0, wait: { until: 0, last: 0, status: '', rows: [] }, receipt: null, gen: null, savedId: '', guest: false, pd: { cno: '' } };
   }
   var STEPS = ['login', 'accounts', 'form', 'aadhaar', 'confirm', 'docs', 'pay'];
   function stepNo() { var m = { login: 1, accounts: 2, form: 3, aadhaar: 4, confirm: 5, submitted: 5, docs: 6, pay: 7, wait: 7, receipt: 7 }; return m[NA.step] || 0; }
@@ -199,7 +200,8 @@
 
   /* ---------- screens ---------- */
   function head(title) {
-    return '<header class="hdr"><button class="iconbtn" onclick="UI.back()" aria-label="' + t('Back') + '">' + ic('back', 22) + '</button><div class="t"><h1 onclick="NAUI.tap()">' + esc(title) + '</h1><div class="s">' + (stepNo() ? t('Step') + ' ' + stepNo() + ' / ' + STEPS.length : '') + '</div></div></header>';
+    var sub = stepNo() ? t('Step') + ' ' + stepNo() + ' / ' + STEPS.length : (NA && NA.guest ? t('Guest Service') + ' \u2022 ' + t('No Login Needed') : '');
+    return '<header class="hdr"><button class="iconbtn" onclick="UI.back()" aria-label="' + t('Back') + '">' + ic('back', 22) + '</button><div class="t"><h1 onclick="NAUI.tap()">' + esc(title) + '</h1><div class="s">' + sub + '</div></div></header>';
   }
   function stepsBar() { var n = stepNo(); return '<div class="steps">' + STEPS.map(function (s, i) { return '<i class="' + (n > i ? 'on' : '') + '"></i>'; }).join('') + '</div>'; }
   function errBox() { return NA.err ? '<div class="warn" style="border-color:rgba(200,80,70,.5)">' + ic('alert', 16) + '<div>' + esc(NA.err) + '<div style="margin-top:6px"><button class="btn ghost sm" onclick="NAUI.official()">' + ic('ext', 14) + t('Open Official Page') + '</button> <button class="btn ghost sm" onclick="NAUI.diag()">' + ic('info', 14) + t('Diagnostics') + '</button></div></div></div>' : ''; }
@@ -245,8 +247,8 @@
       svcCard(t('Apply For Correction Of Address'), t('Tap To Open MSEDCL Login Directly & Fix Bill Address.'), t('Direct Login') + ' \u2192', 'c-c', "NAUI.startService('address')") +
       svcCard(t('Apply For Change Load / Demand'), t('Tap To Open MSEDCL Login Directly & Update Sanctioned Load.'), t('Direct Login') + ' \u2192', 'c-c', "NAUI.startService('load')") +
       '</div><div class="sec" style="margin-top:4px">' + t('Guest Services (No Login Needed)') + '</div><div class="svc-grid">' +
-      svcCard(t('New Connection Request'), t('Opens Official Guest New Connection Request Directly.'), t('No Login Needed'), 'c-g', "NAUI.openGuestService('newconn')") +
-      svcCard(t('PD Amnesty Scheme'), t('Opens Official Guest PD Amnesty Scheme Directly.'), t('No Login Needed'), 'c-g', "NAUI.openGuestService('pdamnesty')") +
+      svcCard(t('New Connection Request'), t('Fill The Form In The App, Step By Step. No Login Needed.'), t('No Login Needed'), 'c-g', "NAUI.openGuestService('newconn')") +
+      svcCard(t('PD Amnesty Scheme'), t('Fill The Form In The App, Step By Step. No Login Needed.'), t('No Login Needed'), 'c-g', "NAUI.openGuestService('pdamnesty')") +
       '</div>';
     return { body: body, title: t('New Application') };
   };
@@ -257,9 +259,40 @@
     NA.arrears = null;
     NAUI.toLogin();
   };
-  NAUI.openGuestService = function (kind) {
-    var url = kind === 'pdamnesty' ? PD_AMNESTY_URL : NEW_CONN_URL;
-    UI.official(url, 'guest', kind);
+  NAUI.openGuestService = async function (kind) {
+    if (!NA) NA = fresh();
+    NA.service = kind;
+    NA.guest = true;
+    NA.busy = t('Opening The Official Page...'); NA.err = ''; NA.info = '';
+    if (UI.route !== 'na') UI.go('na'); else { UI.render(false); bindInputs(); }
+    try {
+      await Drv.reset();
+      await Drv.load(kind === 'pdamnesty' ? PD_AMNESTY_URL : kind === 'contactupdate' ? CONTACT_UPDATE_URL : NEW_CONN_URL);
+      if (kind === 'pdamnesty') { NA.pd = { cno: '' }; NA.busy = ''; return setStep('pd'); }
+      if (kind === 'contactupdate') return showGeneric(t('Mobile Number / Email Update'), t('No Login Needed. Fill The Form Here; It Goes Straight To The Official MSEDCL Page.'));
+      await showGeneric(t('New Connection Request'), t('No Login Needed. Fill The Form Here; It Goes Straight To The Official MSEDCL Page.'));
+    } catch (e) { fail(t('Could Not Open The Official Page') + ': ' + (e.message || e)); }
+  };
+
+  /* ---- PD Amnesty: one consumer number; the official page checks it by itself once 12 digits land ---- */
+  NAUI.views.pd = function () {
+    var body = errBox() + busyBox() + infoBox() +
+      '<div class="card"><div class="small muted" style="margin-bottom:8px">' + t('PD Amnesty Scheme (Abhay Yojana). Enter The Consumer Number; The Official Page Checks It Directly.') + '</div>' +
+      '<div class="field"><label>' + t('Consumer Number (12 Digits)') + '</label><input class="inp mono" data-k="pd.cno" inputmode="numeric" maxlength="12" placeholder="00XXXXXXXXXX" value="' + esc((NA.pd && NA.pd.cno) || '') + '"></div></div>' +
+      '<button class="btn pri" ' + (NA.busy ? 'disabled' : '') + ' onclick="NAUI.pdGo()">' + ic('right', 17) + t('Check On Official Site') + '</button>';
+    return { body: body, title: t('PD Amnesty Scheme') };
+  };
+  NAUI.pdGo = async function () {
+    readInputs();
+    var cno = ((NA.pd && NA.pd.cno) || '').replace(/\D/g, '');
+    if (cno.length !== 12) return fail(t('Enter 12-Digit Consumer Number'));
+    NA.pd.cno = cno;
+    busy(t('Checking The Consumer Number On The Official Page...'));
+    var r = await fillSite('Consumer Number', { ids: ['txtconsumer'], any: ['consumer number', 'consumer no', 'consumer'], tag: 'input', notType: NOT_BOX, editable: true }, cno, true);
+    if (!r || !r.ok) return fail(t('Consumer Number Box Not Found On The Official Page.'));
+    var a = await act('pd amnesty check', function () { return { ok: true }; }, 7000);   // the page verifies by itself once 12 digits land
+    NA.busy = '';
+    await NAUI.routeByPage(a.msgs);
   };
   NAUI.begin = function () { NAUI.startService('name'); };
   NAUI.toggleLoginPass = function () {
@@ -371,9 +404,10 @@
   };
   /* After a click on the official login page: wait (up to ~20 s) until the page shows a decisive state, never judging an unchanged page too early. */
   var WSS_RECHECK = ['https://wss.mahadiscom.in/wss/wss?uiActionName=getMyAccount', LANG_URL, 'https://wss.mahadiscom.in/wss/wss'];
-  async function pullMsgs(into) {
+  async function pullMsgs(into, openedInto) {
     var m = await Drv.msgs(); var pm = await Drv.ev('__vsd.drain()').catch(function () { return null; });
     m.concat((pm && pm.msgs) || []).forEach(function (x) { if (x && x.t && into.indexOf(x.t) < 0) into.push(x.t); });
+    if (openedInto) ((pm && pm.opened) || []).forEach(function (u) { if (u && openedInto.indexOf(u) < 0) openedInto.push(u); });
   }
   function diagState(label, w, errs) {
     var s = (w && w.s) || {};
@@ -1071,15 +1105,15 @@
     var a = await act('click Submit (person tapped)', function () { return Drv.d('click', SP.submit); }, 20000);
     if (a.r && a.r.ok === false) { NA.sub = null; return fail(t('Could Not Find The Submit Button')); }
     diag('act', 'submit click result', true, 'page changed: ' + (a.navigated ? 'yes' : 'not yet') + ' | alerts: ' + (a.msgs.length ? a.msgs.length : 'none'));
-    var t0 = Date.now(), msgs = a.msgs.slice(), res = { kind: 'wait' }, s = null, goneAt = a.navigated ? Date.now() : 0, appNo = '';
+    var t0 = Date.now(), msgs = a.msgs.slice(), res = { kind: 'wait' }, s = null, goneAt = a.navigated ? Date.now() : 0, appNo = '', opened = [];
     busy(t('Waiting For The Official Site To Answer...'));
     while (Date.now() - t0 < 60000) {
-      await pullMsgs(msgs);
+      await pullMsgs(msgs, opened);
       var alive = a.navigated ? false : await pageIsAlive(mk);
       if (!alive && !goneAt) goneAt = Date.now();
       s = await snap();
       var text = (s && (s.text || s.main)) || '';
-      appNo = P.parseAppNo(text + ' ' + msgs.join(' '));
+      appNo = P.parseAppNo(text + ' ' + msgs.join(' ') + ' ' + opened.join(' '));   // the site's A1-number popup can be an alert, a modal, or a small window: all three are searched
       res = P.classifySubmit({ appNo: appNo, text: text, msgs: msgs, alive: alive, settledMs: goneAt ? Date.now() - goneAt : 0, elapsed: Date.now() - t0 });
       if (res.kind !== 'wait') break;
       await sleep(900);
@@ -1125,7 +1159,7 @@
     } else {
       var probably = S2.kind === 'probably';
       body += '<div class="warn" style="border-color:rgba(200,150,40,.7)">' + ic('alert', 18) + '<div><b>' + (probably ? t('Probably Submitted - Check Your SMS') : t('Result Unclear - Check Your SMS / Official Site Before Submitting Again')) + '</b>' +
-        '<div class="small" style="margin-top:6px">' + (probably ? t('The Official Page Changed After Submit, So The Form Was Most Likely Sent, But It Did Not Show An Application Number.') : t('The Official Site Gave No Clear Answer After Submit.')) + ' ' + t('MSEDCL Sends An SMS With The Application Number When It Is Received.') + '</div>' +
+        '<div class="small" style="margin-top:6px">' + (probably ? t('The Official Page Changed After Submit, So The Form Was Most Likely Sent, But It Did Not Show An Application Number.') : /loading/i.test(S2.msg || '') ? t('The Official Site Stayed On Its Loading Screen. This Happens On The Site Itself, And The Application Usually Still Goes Through.') : t('The Official Site Gave No Clear Answer After Submit.')) + ' ' + t('MSEDCL Sends An SMS With The Application Number When It Is Received.') + '</div>' +
         '<div class="small" style="margin-top:6px"><b>' + t('Do Not Submit Again') + '</b></div></div></div>';
       if (S2.msg || S2.text) body += '<div class="card tiny" style="user-select:text"><div class="muted">' + t('What The Official Page Showed (Numbers Shortened)') + '</div>' + esc(S2.msg ? S2.msg + ' \u2022 ' : '') + esc(S2.text || '') + '</div>';
       body += '<div class="card"><div class="small">' + t('Got The SMS? Type The Application Number From It To Continue.') + '</div>' + fld(t('Application Number (8 Digits)'), 'sub.no', { mono: 1, inputmode: 'numeric', max: 8 }) +
@@ -1369,15 +1403,16 @@
       }
       // 3) fall back to a PDF made from the receipt picture (stated plainly in the app)
       if (!pdfB64) { var j = jpegDims(imgB64); pdfB64 = D.b64FromBytes(D.buildPdf([{ bytes: j.bytes, w: j.w, h: j.h }])); how = 'app'; }
-      var imgName = P.receiptName(NA.appNo, 'jpg'), pdfName = P.receiptName(NA.appNo, 'pdf');
+      var imgName = P.receiptName(NA.appNo, 'jpg'), pdfName = P.receiptName(NA.appNo, 'pdf'), sumName = 'ReceiptSummary_' + NA.appNo + '.jpg';
       var where = {};
       await Native.call('saveDoc', { id: NA.appNo, slot: 'receiptimg', name: imgName, b64: imgB64 });
       await Native.call('saveDoc', { id: NA.appNo, slot: 'receiptpdf', name: pdfName, b64: pdfB64 });
+      await Native.call('saveDoc', { id: NA.appNo, slot: 'receiptsum', name: sumName, b64: imgB64 }).catch(function () {});
       try { where.img = await Native.call('saveDownload', { name: imgName, b64: imgB64, mime: 'image/jpeg' }); where.pdf = await Native.call('saveDownload', { name: pdfName, b64: pdfB64, mime: 'application/pdf' }); } catch (e) { where.err = e.message; }
       var pick = function (k) { var r0 = rows.filter(function (r) { return k.test(r[0]); })[0]; return r0 ? r0[1] : ''; };
       NA.receipt = { rows: rows, how: how, imgName: imgName, pdfName: pdfName, imgSize: Math.round(imgB64.length * 3 / 4), pdfSize: Math.round(pdfB64.length * 3 / 4), where: where.err ? '' : (where.img && where.img.where) || '', saveErr: where.err || '', imgUrl: dataUrl };
       var a = VS.findApp(NA.appNo);
-      if (a) { a.receipt = { at: Date.now(), imgName: imgName, pdfName: pdfName, imgSize: NA.receipt.imgSize, pdfSize: NA.receipt.pdfSize, pdfSource: how, txn: pick(/transaction|txn|payment id|receipt/i), amount: pick(/amount/i), status: 'Success' }; a.history = a.history || []; a.history.push({ t: Date.now(), text: 'Fee Paid - Receipt Saved' }); VS.changed(); VS.log('added', 'Receipt Saved - ' + a.id, a.id); }
+      if (a) { a.receipt = { at: Date.now(), imgName: imgName, pdfName: pdfName, sumName: sumName, imgSize: NA.receipt.imgSize, pdfSize: NA.receipt.pdfSize, pdfSource: how, txn: pick(/transaction|txn|payment id|receipt/i), amount: pick(/amount/i), status: 'Success' }; a.history = a.history || []; a.history.push({ t: Date.now(), text: 'Fee Paid - Receipt Saved' }); VS.changed(); VS.log('added', 'Receipt Saved - ' + a.id, a.id); }
       if (S().settings.notify !== false) Native.call('notify', { title: t('Receipt Ready') + ' - ' + NA.appNo, body: t('Payment Successful. Receipt Image And PDF Are Saved.') }).catch(function () {});
       NA.busy = ''; clearTimeout(pollT); clearInterval(tickT); setStep('receipt');
     } catch (e) { NA.busy = ''; NA.err = t('Could Not Save The Receipt') + ': ' + (e.message || e); rerender(true); }
@@ -1412,53 +1447,113 @@
   NAUI.shareReceipt = function () { return NAUI.shareReceiptFor(NA.appNo, NA.custMobile); };
   UI.shareReceipt = function (id) { return NAUI.shareReceiptFor(id); };
   UI.viewReceiptImg = async function (id) { var i = await Native.call('readDoc', { id: id, slot: 'receiptimg' }); if (i) UI.sheet('<div class="row between"><h3>' + esc(i.name) + '</h3><button class="iconbtn" onclick="UI.closeSheet()">' + ic('x') + '</button></div><img src="data:image/jpeg;base64,' + i.b64 + '" style="width:100%">'); };
+  UI.viewReceiptSum = async function (id) { var i = await Native.call('readDoc', { id: id, slot: 'receiptsum' }); if (i) UI.sheet('<div class="row between"><h3>' + esc(i.name) + '</h3><button class="iconbtn" onclick="UI.closeSheet()">' + ic('x') + '</button></div><img src="data:image/jpeg;base64,' + i.b64 + '" style="width:100%">'); };
   UI.receiptCard = function (a) {
     if (!a || !a.receipt) return '';
     var r = a.receipt;
     return '<div class="sec">' + t('Payment Receipt') + '</div><div class="card"><div class="row between"><div><b class="small">' + t('Fee Paid') + (r.amount ? ' \u2022 ' + esc(r.amount) : '') + '</b><div class="tiny muted">' + esc(r.txn || '') + ' ' + (r.at ? esc(H.fmtDate(r.at)) : '') + '</div></div><span class="chip c-a">' + ic('check', 12) + ' ' + t('Success') + '</span></div>' +
-      '<div class="row" style="margin-top:8px"><button class="btn ghost sm" onclick="UI.viewReceiptImg(\'' + a.id + '\')">' + ic('image', 14) + t('Image') + '</button><button class="btn ghost sm" onclick="UI.preview(\'' + a.id + '\',\'receiptpdf\',null,\'' + esc(r.pdfName || 'Receipt') + '\')">' + ic('eye', 14) + 'PDF</button>' +
+      '<div class="row" style="margin-top:8px">' + (r.sumName ? '<button class="btn ghost sm" onclick="UI.viewReceiptSum(\'' + a.id + '\')">' + ic('image', 14) + t('Summary') + '</button>' : '') + '<button class="btn ghost sm" onclick="UI.viewReceiptImg(\'' + a.id + '\')">' + ic('image', 14) + t('Image') + '</button><button class="btn ghost sm" onclick="UI.preview(\'' + a.id + '\',\'receiptpdf\',null,\'' + esc(r.pdfName || 'Receipt') + '\')">' + ic('eye', 14) + 'PDF</button>' +
       '<button class="btn wa sm" onclick="UI.shareReceipt(\'' + a.id + '\')">' + ic('wa', 14) + t('Send On WhatsApp') + '</button></div></div>';
   };
 
   /* ---- generic step: any page the app cannot match is still shown as native fields ---- */
-  NAUI.toGeneric = async function (title, note) {
+  async function loadGenCaptcha() {
+    var G = NA.gen; if (!G) return;
+    G.cap = ''; G.capIdx = -1;
+    (G.s.fields || []).forEach(function (fl) {
+      if (G.capIdx >= 0 || !fl.vis || fl.ro || fl.dis || fl.tag !== 'input') return;
+      if (['text', 'tel', 'number', ''].indexOf(fl.type) < 0) return;
+      var k = ((fl.label || '') + ' ' + (fl.id || '') + ' ' + (fl.name || '') + ' ' + (fl.ph || '')).toLowerCase();
+      if (/captcha|security code|verification code|txtinput/.test(k)) G.capIdx = fl.i;
+    });
+    if (G.capIdx < 0) return;
+    for (var i = 0; i < 8; i++) {
+      var c = await Drv.d('captcha').catch(function () { return null; });
+      if (c && c.ok) { G.cap = c.dataUrl; return; }
+      if (c && !c.wait && i > 2) return;
+      await sleep(500);
+    }
+  }
+  async function showGeneric(title, note, keepErr) {
     var s = await snap();
-    NA.gen = { title: title || t('Official Page'), note: note || '', s: s, vals: {} };
-    NA.busy = ''; setStep('generic');
+    var prevTitle = NA.gen && NA.gen.title;
+    NA.gen = { title: title || prevTitle || t('Official Page'), note: note || '', s: s || { fields: [], buttons: [], msgs: [], text: '' }, vals: {}, cap: '', capIdx: -1, ref: '' };
+    var m = /(?:application|reference|request|registration|acknowledg)\w*\s*(?:no\.?|number|id)?\s*(?:is|:|-)?\s*([0-9]{6,})/i.exec((s && s.text) || '');
+    if (m) NA.gen.ref = m[1];
+    await loadGenCaptcha();
+    NA.busy = ''; setStep('generic', keepErr);
+  }
+  NAUI.toGeneric = async function (title, note) {
+    return showGeneric(title, note);
   };
   NAUI.views.generic = function () {
     var G = NA.gen || { s: { fields: [], buttons: [], msgs: [], text: '' }, vals: {} }, s = G.s || { fields: [], buttons: [], msgs: [], text: '' };
     var fields = s.fields.filter(function (f) { return f.vis && f.type !== 'file' && !f.dis; });
+    var capBox = function (f) {
+      if (G.capIdx !== f.i) return '';
+      return '<div class="row" style="gap:10px;margin:2px 0 8px">' + (G.cap ? '<img src="' + G.cap + '" alt="captcha" style="height:46px;border-radius:8px;background:#fff;padding:2px;max-width:70%">' : '<span class="spin acc"></span>') +
+        '<button type="button" class="btn ghost sm" style="width:auto;flex:none" onclick="NAUI.genCapRefresh()">' + ic('refresh', 14) + t('New Code') + '</button></div>';
+    };
     var body = errBox() + busyBox() + (G.note ? '<div class="warn">' + ic('info', 16) + '<div>' + esc(G.note) + '</div></div>' : '') +
+      (G.ref ? '<div class="warn" style="border-color:rgba(110,180,130,.5)">' + ic('check', 16) + '<div>' + t('Application / Reference Number') + ': <b class="mono">' + esc(G.ref) + '</b><div style="margin-top:6px"><button class="btn ghost sm" onclick="NAUI.genCopyRef()">' + ic('copy', 14) + t('Copy') + '</button></div></div></div>' : '') +
       (s.msgs.length ? '<div class="card small acc">' + s.msgs.map(esc).join('<br>') + '</div>' : '') +
       '<div class="card small muted" style="max-height:120px;overflow:auto;white-space:pre-wrap;user-select:text">' + esc((s.text || '').slice(0, 700)) + '</div>' +
       fields.map(function (f) {
         var v = G.vals[f.i] != null ? G.vals[f.i] : (f.type === 'checkbox' || f.type === 'radio' ? f.checked : f.value === '(set)' ? '' : f.value);
         var label = esc((f.label || f.id || f.name || t('Field')).replace(/[:*]+\s*$/, ''));
-        if (f.type === 'checkbox' || f.type === 'radio') return '<div class="check ' + (v ? 'on' : '') + '" onclick="NAUI.genTick(' + f.i + ')"><span class="box">' + (v ? ic('check', 14) : '') + '</span><span>' + label + '</span></div>';
-        if (f.tag === 'select') return '<div class="field"><label>' + label + '</label><select class="inp" data-gi="' + f.i + '">' + f.options.map(function (o) { return '<option ' + (o.t === v || o.v === v ? 'selected' : '') + ' value="' + esc(o.t) + '">' + esc(o.t) + '</option>'; }).join('') + '</select></div>';
-        return '<div class="field"><label>' + label + (f.ro ? ' (' + t('Read Only') + ')' : '') + '</label><input class="inp" data-gi="' + f.i + '" ' + (f.ro ? 'readonly' : '') + ' type="' + (f.type === 'password' ? 'password' : 'text') + '" autocomplete="off" value="' + esc(v) + '"></div>';
+        if (f.type === 'checkbox' || f.type === 'radio') return capBox(f) + '<div class="check ' + (v ? 'on' : '') + '" onclick="NAUI.genTick(' + f.i + ')"><span class="box">' + (v ? ic('check', 14) : '') + '</span><span>' + label + '</span></div>';
+        if (f.tag === 'select') return capBox(f) + '<div class="field"><label>' + label + '</label><select class="inp" data-gi="' + f.i + '">' + f.options.map(function (o) { return '<option ' + (o.t === v || o.v === v ? 'selected' : '') + ' value="' + esc(o.t) + '">' + esc(o.t) + '</option>'; }).join('') + '</select></div>';
+        return capBox(f) + '<div class="field"><label>' + label + (f.ro ? ' (' + t('Read Only') + ')' : '') + '</label><input class="inp" data-gi="' + f.i + '" ' + (f.ro ? 'readonly' : '') + ' type="' + (f.type === 'password' ? 'password' : 'text') + '" autocomplete="off" value="' + esc(v) + '"></div>';
       }).join('') +
       s.buttons.filter(function (b) { return !b.dis; }).slice(0, 10).map(function (b) { return '<button class="btn out" ' + (NA.busy ? 'disabled' : '') + ' onclick="NAUI.genClick(' + b.i + ')">' + esc(b.t) + '</button>'; }).join('') +
       '<div class="btns2"><button class="btn ghost" onclick="NAUI.back()">' + ic('back', 16) + t('Back') + '</button><button class="btn ghost" onclick="NAUI.genDone()">' + ic('refresh', 16) + t('Continue The Flow') + '</button></div>' + fallbackLink();
     return { body: body, title: (G.title || t('Official Page')) };
   };
-  NAUI.genTick = function (i) { readInputs(); var G = NA.gen, f = G.s.fields.filter(function (x) { return x.i === i; })[0], cur = G.vals[i] != null ? G.vals[i] : f.checked; G.vals[i] = !cur; rerender(true); };
+  NAUI.genCapRefresh = async function () {
+    await Drv.d('refreshCaptcha').catch(function () {});
+    await sleep(700);
+    await loadGenCaptcha();
+    rerender(true);
+  };
+  NAUI.genCopyRef = function () {
+    if (NA.gen && NA.gen.ref) Native.call('copy', { text: NA.gen.ref }).then(function () { toast(t('Copied')); }).catch(function () {});
+  };
+  NAUI.genTick = function (i) {
+    readInputs(); var G = NA.gen, f = G.s.fields.filter(function (x) { return String(x.i) === String(i); })[0];
+    if (!f) return;
+    var cur = G.vals[i] != null ? G.vals[i] : f.checked;
+    G.vals[i] = !cur;
+    if (f.type === 'radio' && G.vals[i] && f.name) G.s.fields.forEach(function (x) { if (x.type === 'radio' && x.name === f.name && String(x.i) !== String(i)) G.vals[x.i] = false; });
+    rerender(true);
+    // tick it on the official page right away: many guest pages move on as soon as the option is chosen
+    busy(t('Working With The Official Page...'));
+    Drv.d('fillIdx', parseInt(i, 10), G.vals[i]).then(function () {
+      return act('generic tick', function () { return { ok: true }; }, 6000);
+    }).then(function (a) { NA.busy = ''; return NAUI.routeByPage((a && a.msgs) || []); })
+      .catch(function () { NA.busy = ''; rerender(true); });
+  };
+  async function genFillAll(G) {
+    for (var k in G.vals) { var f = G.s.fields.filter(function (x) { return String(x.i) === String(k); })[0]; if (!f || f.ro) continue; await Drv.d('fillIdx', parseInt(k, 10), G.vals[k]).catch(function () {}); }
+  }
   NAUI.genClick = async function (bi) {
     readInputs(); var G = NA.gen; busy(t('Working With The Official Page...'));
-    for (var k in G.vals) { var f = G.s.fields.filter(function (x) { return String(x.i) === String(k); })[0]; if (!f || f.ro) continue; await Drv.d('fillIdx', parseInt(k, 10), G.vals[k]).catch(function () {}); }
+    await genFillAll(G);
     var a = await act('generic click', function () { return Drv.d('clickIdx', bi); }, 9000);
     NA.busy = ''; await NAUI.routeByPage(a.msgs);
   };
-  NAUI.genDone = function () { return NAUI.routeByPage([]); };
+  NAUI.genDone = async function () {
+    readInputs(); var G = NA.gen;
+    if (G) { busy(t('Working With The Official Page...')); await genFillAll(G); await sleep(1500); NA.busy = ''; }
+    return NAUI.routeByPage([]);
+  };
   NAUI.routeByPage = async function (msgs) {
     busy(t('Reading The Official Page...'));
     var w = await classify();
     if (w.kind === 'accounts') { NA.accounts = w.cons.map(function (c) { return { cno: c.cno, text: c.text, cells: c.cells, name: c.name || '' }; }); NA.busy = ''; setTimeout(function () { NAUI.loadNames(); }, 50); return setStep('accounts'); }
     if (w.kind === 'form') { await readFormPage(w.s); NA.busy = ''; return setStep('form'); }
     if (w.kind === 'upload' && NA.appNo) return NAUI.toDocs();
-    if (w.kind === 'login') { NA.err = t('Session Expired. Please Login Again.'); return NAUI.toLogin(); }
-    NA.gen = { title: NA.gen ? NA.gen.title : t('Official Page'), note: (msgs && msgs[0]) || '', s: w.s, vals: {} }; NA.busy = ''; setStep('generic', true);
+    if (w.kind === 'login' && !NA.guest) { NA.err = t('Session Expired. Please Login Again.'); return NAUI.toLogin(); }
+    return showGeneric(null, (msgs && msgs[0]) || '', true);
   };
 
   /* ---- official page fallback: reveal the same hidden session, with copy buttons for what he typed ---- */
