@@ -1457,10 +1457,10 @@
   UI.viewReceiptImg = async function (id) { var i = await Native.call('readDoc', { id: id, slot: 'receiptimg' }); if (i) UI.sheet('<div class="row between"><h3>' + esc(i.name) + '</h3><button class="iconbtn" onclick="UI.closeSheet()">' + ic('x') + '</button></div><img src="data:image/jpeg;base64,' + i.b64 + '" style="width:100%">'); };
   UI.viewReceiptSum = async function (id) { var i = await Native.call('readDoc', { id: id, slot: 'receiptsum' }); if (i) UI.sheet('<div class="row between"><h3>' + esc(i.name) + '</h3><button class="iconbtn" onclick="UI.closeSheet()">' + ic('x') + '</button></div><img src="data:image/jpeg;base64,' + i.b64 + '" style="width:100%">'); };
   UI.receiptCard = function (a) {
-    if (!a || !a.receipt) return '';
+    if (!a || !a.receipt || a.receipt.pdfSource !== 'official') return '';
     var r = a.receipt;
     return '<div class="sec">' + t('Payment Receipt') + '</div><div class="card"><div class="row between"><div><b class="small">' + t('Fee Paid') + (r.amount ? ' \u2022 ' + esc(r.amount) : '') + '</b><div class="tiny muted">' + esc(r.txn || '') + ' ' + (r.at ? esc(H.fmtDate(r.at)) : '') + '</div></div><span class="chip c-a">' + ic('check', 12) + ' ' + t('Success') + '</span></div>' +
-      '<div class="row" style="margin-top:8px">' + (r.sumName ? '<button class="btn ghost sm" onclick="UI.viewReceiptSum(\'' + a.id + '\')">' + ic('image', 14) + t('Summary') + '</button>' : '') + '<button class="btn ghost sm" onclick="UI.viewReceiptImg(\'' + a.id + '\')">' + ic('image', 14) + t('Image') + '</button><button class="btn ghost sm" onclick="UI.preview(\'' + a.id + '\',\'receiptpdf\',null,\'' + esc(r.pdfName || 'Receipt') + '\')">' + ic('eye', 14) + 'PDF</button>' +
+      '<div class="row" style="margin-top:8px">' + '<button class="btn ghost sm" onclick="UI.preview(\'' + a.id + '\',\'receiptpdf\',null,\'' + esc(r.pdfName || 'Receipt') + '\')">' + ic('eye', 14) + 'PDF</button>' +
       '<button class="btn wa sm" onclick="UI.shareReceipt(\'' + a.id + '\')">' + ic('wa', 14) + t('Send On WhatsApp') + '</button></div></div>';
   };
 
