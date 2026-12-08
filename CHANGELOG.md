@@ -2,6 +2,12 @@
 
 Generated from web/js/changelog.js (the same text the app shows in What's New). Newest first.
 
+## 1.2.3 (2026-12-08)
+
+- Fixed 1.2.2: Old App-Made Receipt Pictures And Summary Buttons Are Removed, Only The Official Receipt PDF Is Shown
+- Old Saved Receipts Are Cleaned On Start And The Official Receipt Is Fetched Again Automatically
+- Re-Upload Failure Now Shows What The Official Page Said And The File Size, To Find The Exact Reason
+
 ## 1.2.2 (2026-12-08)
 
 - Telegram OTP Login And Sync Screen: Sign In With Your Number, Get The OTP On Telegram And Sync Applications Across Devices
