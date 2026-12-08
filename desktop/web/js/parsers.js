@@ -60,7 +60,7 @@
     var out = { ok: false, found: false, applicationId: '', applicationDate: '', consumerNo: '', oldName: '', newName: '',
       mobile: '', category: '', serviceType: '', tariff: '', reason: '', zone: '', circle: '', subDivision: '',
       docsUploaded: null, rawStatus: '', status: 'pending', fee: '', feeItems: [], receipts: [], receiptNo: '', receiptDate: '',
-      receiptAmount: '', hasUploadForm: false, fileInputs: [], certificateUrl: '', fields: {} };
+      receiptAmount: '', hasUploadForm: false, fileInputs: [], certificateUrl: '', receiptUrl: '', fields: {} };
     if (!/<html|<form|<table/i.test(html)) return out;
     out.ok = true;
     var info = tableById(html, 'DVConsumerInfo');
@@ -116,6 +116,8 @@
     out.hasUploadForm = out.fileInputs.length > 0;
     var cert = html.match(/<a[^>]*href=["']([^"']+)["'][^>]*>(?:(?!<\/a>)[\s\S])*?(certificate|\u092a\u094d\u0930\u092e\u093e\u0923\u092a\u0924\u094d\u0930)/i);
     if (cert) out.certificateUrl = absUrl(decodeEntities(cert[1]));
+    var recL = html.match(/<a[^>]*href=["']([^"']+)["'][^>]*>(?:(?!<\/a>)[\s\S])*?(receipt|print)/i);
+    if (recL) out.receiptUrl = absUrl(decodeEntities(recL[1]));
     return out;
   }
   function absUrl(u) {
@@ -147,6 +149,110 @@
     }
     return fields;
   }
+  /* ---------- Payment receipt pages (css.mahadiscom.in/UI/Receipts/) ----------
+   * Two page types appear after a name-change fee payment:
+   *  1. Receipt.aspx - the printable receipt (span ids like receiptNumber / transactionNumber).
+   *  2. The "Payment Receipt / Transaction Details" summary page with a View Receipt button.
+   * Both are plain GET pages with encrypted query params, no session needed. */
+  function spanVal(html, id) {
+    var m = html.match(new RegExp('<span[^>]*id=["\']' + id + '["\'][^>]*>([\\s\\S]*?)</span>', 'i'));
+    return m ? clean(m[1]) : '';
+  }
+  function parseReceiptPage(html) {
+    html = String(html || '');
+    var out = { ok: false, receiptDate: '', receiptNo: '', txnNo: '', billType: '', consumerNo: '', oldName: '', newName: '',
+      buSub: '', division: '', circle: '', receiptType: '', amount: '', total: '', inWords: '', payMode: '', gateway: '', items: [] };
+    if (!/Receipt\.aspx|id=["']lblReceipt["']|Receipt No:/i.test(html)) return out;
+    out.receiptDate = spanVal(html, 'receiptDate');
+    out.receiptNo = spanVal(html, 'receiptNumber');
+    out.txnNo = spanVal(html, 'transactionNumber');
+    out.billType = spanVal(html, 'lblBillTypeLT_HT');
+    out.consumerNo = spanVal(html, 'consumerNo');
+    out.oldName = spanVal(html, 'lblConsumerName');
+    out.newName = spanVal(html, 'lblNewConsumerName');
+    out.buSub = spanVal(html, 'lblSubDBu');
+    out.division = spanVal(html, 'lblDiv');
+    out.circle = spanVal(html, 'lblCir');
+    out.receiptType = spanVal(html, 'lbltrRecType');
+    out.amount = spanVal(html, 'lblRecTypeAmt');
+    out.total = spanVal(html, 'lblTotal2');
+    out.inWords = spanVal(html, 'lblInWords');
+    out.payMode = spanVal(html, 'lblModeOfPay');
+    out.gateway = spanVal(html, 'lblGateWayName');
+    if (!out.receiptNo) { var m = html.match(/Receipt No:([\s\S]{0,120}?)(\d{6,})/i); if (m) out.receiptNo = m[2]; }
+    if (!out.txnNo) { var m2 = html.match(/Transaction No:([\s\S]{0,120}?)(\d{6,})/i); if (m2) out.txnNo = m2[2]; }
+    var gr = tableById(html, 'GrvRecDet');
+    if (gr) rowsOf(gr).forEach(function (r) {
+      if (r.length >= 4 && r[0] && !/description|total/i.test(r[0]) && !/total/i.test(r[r.length - 1] || '')) out.items.push({ desc: r[0], no: r[1], date: r[2], amount: r[3] });
+    });
+    out.ok = !!(out.receiptNo || out.txnNo || (out.consumerNo && out.amount));
+    return out;
+  }
+  function parsePaymentSummary(html) {
+    html = String(html || '');
+    var out = { ok: false, consumerNo: '', billingUnit: '', consumerName: '', txnAmount: '', txnId: '', status: '',
+      receiptAmount: '', paymentDate: '', viewReceiptUrl: '', viewReceiptPost: '' };
+    if (!/transaction details|view receipt/i.test(html)) return out;
+    var kv = {};
+    rowsOf(html).forEach(function (r) {
+      if (r.length >= 2) { var k = normKey(r[0]); if (k && r[1] && !kv[k]) kv[k] = r[1]; }
+    });
+    var pick = function () { for (var i = 0; i < arguments.length; i++) if (kv[arguments[i]]) return kv[arguments[i]]; return ''; };
+    out.consumerNo = pick('consumer number', 'consumer no');
+    out.billingUnit = pick('billing unit', 'bu');
+    out.consumerName = pick('consumer name', 'name');
+    out.txnAmount = pick('transaction amount');
+    out.txnId = pick('transaction id', 'transaction no');
+    out.status = pick('status');
+    out.receiptAmount = pick('receipt amount in rs', 'receipt amount');
+    out.paymentDate = pick('payment updated date', 'payment date');
+    var a, are = /<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+    while ((a = are.exec(html))) {
+      if (/view\s*receipt|print\s*receipt/i.test(clean(a[2])) || /Receipt\.aspx/i.test(a[1])) {
+        var u = decodeEntities(a[1]);
+        out.viewReceiptUrl = /^https?:/i.test(u) ? u : (u.charAt(0) === '/' ? 'https://css.mahadiscom.in' + u : 'https://css.mahadiscom.in/UI/Receipts/' + u);
+        break;
+      }
+    }
+    if (!out.viewReceiptUrl) {
+      var b, bre = /<input[^>]*type=["']?(submit|button)["']?[^>]*>/gi;
+      while ((b = bre.exec(html))) {
+        var nm = (b[0].match(/name=["']([^"']+)["']/i) || [])[1] || '';
+        var val = (b[0].match(/value=["']([^"']*)["']/i) || [])[1] || '';
+        if (/view\s*receipt/i.test(val) && nm) { out.viewReceiptPost = nm; break; }
+      }
+    }
+    out.ok = !!(out.txnId || out.consumerNo || out.viewReceiptUrl || out.viewReceiptPost);
+    return out;
+  }
+
+  /* Upload-form dropdowns: the official upload page has one or more <select> per document row
+   * (e.g. doc group + subtype like "Certified Copy of Registered Agreement" / "Form X").
+   * ASP.NET validators reject the postback when these stay on "--Select--", so an automatic
+   * upload must pick a real option for every unselected dropdown. */
+  function selectChoices(html) {
+    html = String(html || '');
+    var out = [], m, re = /<select[^>]*name=["']([^"']+)["'][^>]*>([\s\S]*?)<\/select>/gi;
+    while ((m = re.exec(html))) {
+      var name = m[1], body = m[2], opts = [], o, ore = /<option([^>]*)>([\s\S]*?)<\/option>/gi;
+      while ((o = ore.exec(body))) {
+        var attrs = o[1];
+        var value = decodeEntities((attrs.match(/value=["']([^"']*)["']/i) || [])[1] || '');
+        var selected = /selected/i.test(attrs);
+        opts.push({ value: value, text: clean(o[2]), selected: selected });
+      }
+      var isEmpty = function (op) { return !op.value || op.value === '0' || /^-+\s*select\s*-+$/i.test(op.text) || /^select$/i.test(op.text); };
+      var cur = null;
+      for (var i = 0; i < opts.length; i++) if (opts[i].selected) { cur = opts[i]; break; }
+      if (!cur && opts.length) cur = opts[0]; // ASP.NET renders the current value as selected; default is the first option
+      var chosen = null;
+      if (cur && !isEmpty(cur)) chosen = cur; // a real value is already selected: keep it
+      else for (var j = 0; j < opts.length; j++) if (!isEmpty(opts[j])) { chosen = opts[j]; break; }
+      out.push({ name: name, options: opts, needsPick: !(cur && !isEmpty(cur)), chosen: chosen ? chosen.value : null, chosenText: chosen ? chosen.text : '' });
+    }
+    return out;
+  }
+
   function uploadButton(html) {
     var m, re = /<input([^>]*type=["']?(?:submit|button|image)["']?[^>]*)>/gi;
     while ((m = re.exec(html))) {
@@ -474,6 +580,7 @@
   function uniqStr(list) { var seen = {}, out = []; (list || []).forEach(function (x) { x = oneSpace(x && x.t != null ? x.t : x); if (x && !seen[x]) { seen[x] = 1; out.push(x); } }); return out; }
   // o: {appNo, text (page text), msgs[] (site alerts), alive (the marker of the page we clicked on is still there), settledMs (how long the replaced page has been stable), elapsed}
   // -> {kind: 'ok' | 'error' | 'probably' | 'unclear' | 'wait', msg}
+  var SUB_LOADING = /loading[.\s]*please\s+wait/i;
   function classifySubmit(o) {
     var msgs = uniqStr(o.msgs), text = clean(o.text || ''), el = o.elapsed || 0;
     if (o.appNo) return { kind: 'ok', msg: msgs[0] || '' };
@@ -484,6 +591,9 @@
       if (SUB_OK.test(text)) return { kind: 'ok', msg: (text.match(SUB_OK) || [''])[0] };
       return (o.settledMs || 0) >= 6000 ? { kind: 'probably', msg: msgs[0] || '' } : { kind: 'wait', msg: '' };
     }
+    // the site's own "Loading. Please wait." curtain sometimes never lifts even though the application went through (the number then comes by SMS):
+    // do not keep the person on a spinner for the full wait - say it is unclear and let them type the SMS number
+    if (el > 15000 && SUB_LOADING.test(text) && text.length < 200) return { kind: 'unclear', msg: msgs[0] || 'The Official Site Stayed On Its Loading Screen.' };
     return el > 45000 ? { kind: 'unclear', msg: msgs[0] || '' } : { kind: 'wait', msg: '' };
   }
   // text kept in Diagnostics after Submit: digit runs shortened (OTPs, mobiles, application numbers never printed)
@@ -516,9 +626,10 @@
       s.match(/(?:request|application)[^0-9]{0,60}\b(\d{8})\b/i);
     return m ? m[1] : '';
   }
-  // First "Rs 130" style amount near the word fee
+  // First "Rs 138" style amount near the word fee/demand — never a bare page-wide Rs amount,
+  // so the Pay Fee card only ever shows the official demand figure (else the no-number label).
   function feeFromText(text) {
-    var s = clean(text), m = s.match(/(?:processing\s*)?fee[^0-9]{0,40}(?:rs\.?|inr|\u20B9)?\s*(\d{2,5})(?:\.\d+)?/i) || s.match(/(?:rs\.?|inr|\u20B9)\s*(\d{2,5})(?:\.\d+)?/i);
+    var s = clean(text), m = s.match(/(?:processing\s*)?(?:fee|demand)[^0-9]{0,40}(?:rs\.?|inr|\u20B9)?\s*(\d{2,5})(?:\.\d+)?/i);
     return m ? parseInt(m[1], 10) : 0;
   }
   // Status of the payment receipt table: 'success' | 'pending' | 'failed' | ''
@@ -602,7 +713,8 @@
   return {
     STATUS_URL: STATUS_URL, BILL_HEADERS: BILL_HEADERS, clean: clean, decodeEntities: decodeEntities,
     validConsumerNo: validConsumerNo, validAppId: validAppId, classifyStatus: classifyStatus,
-    parseStatusPage: parseStatusPage, statusUrl: statusUrl, aspFormFields: aspFormFields, uploadButton: uploadButton,
+    parseStatusPage: parseStatusPage, statusUrl: statusUrl, aspFormFields: aspFormFields, selectChoices: selectChoices, uploadButton: uploadButton,
+    parseReceiptPage: parseReceiptPage, parsePaymentSummary: parsePaymentSummary,
     billUrl: billUrl, billHistoryUrl: billHistoryUrl, paymentHistoryUrl: paymentHistoryUrl, parseBill: parseBill, parseBillHistory: parseBillHistory, parsePaymentHistory: parsePaymentHistory, parseMoney: parseMoney, parseArrearsAmount: parseArrearsAmount, checkArrearsGate: checkArrearsGate, upcomingBillDate: upcomingBillDate, nameMatchesBill: nameMatchesBill, addressMatchesBill: addressMatchesBill, yymmLabel: yymmLabel, prevMonths: prevMonths,
     findApplicationId: findApplicationId, safeFileName: safeFileName, uploadName: uploadName, docSlots: docSlots, docName: docName, guessSlot: guessSlot, fillTemplate: fillTemplate,
     parseMsedclDate: parseMsedclDate, versionNewer: versionNewer,
