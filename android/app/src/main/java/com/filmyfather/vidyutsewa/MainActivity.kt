@@ -292,11 +292,12 @@ class MainActivity : Activity() {
         lateinit var done: (Any?, String?) -> Unit
         val wv = WebView(this)
         printWv = wv
+        (findViewById<android.view.ViewGroup>(android.R.id.content)).addView(wv, android.widget.FrameLayout.LayoutParams(1, 1).apply { leftMargin = -5000 })
         done = { r, e ->
             if (!finished) {
                 finished = true
                 val id = printCbId; printCbId = null
-                try { wv.stopLoading(); wv.destroy() } catch (_: Exception) {}
+                try { (wv.parent as? android.view.ViewGroup)?.removeView(wv); wv.stopLoading(); wv.destroy() } catch (_: Exception) {}
                 printWv = null
                 if (id != null) reply(id, r, e)
             }
@@ -307,30 +308,8 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView, u: String) {
                 val print = Runnable {
                     try {
-                        val file = File(cacheDir, "print-${System.currentTimeMillis()}.pdf")
-                        val adapter = view.createPrintDocumentAdapter("receipt")
-                        val attrs = android.print.PrintAttributes.Builder()
-                            .setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4)
-                            .setResolution(android.print.PrintAttributes.Resolution("r", "r", 300, 300))
-                            .setMinMargins(android.print.PrintAttributes.Margins.NO_MARGINS).build()
-                        val fd = android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_CREATE or android.os.ParcelFileDescriptor.MODE_WRITE_ONLY or android.os.ParcelFileDescriptor.MODE_TRUNCATE)
-                        adapter.onStart()
-                        adapter.onLayout(null, attrs, null, object : android.print.PrintDocumentAdapter.LayoutResultCallback() {
-                            override fun onLayoutFinished(info: android.print.PrintDocumentInfo, changed: Boolean) {
-                                adapter.onWrite(arrayOf(android.print.PageRange.ALL_PAGES), fd, null, object : android.print.PrintDocumentAdapter.WriteResultCallback() {
-                                    override fun onWriteFinished(pages: Array<android.print.PageRange>) {
-                                        adapter.onFinish()
-                                        try { fd.close() } catch (_: Exception) {}
-                                        try {
-                                            val b64 = Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
-                                            done(JSONObject().put("b64", b64).put("pages", info.pageCount), null)
-                                        } catch (e: Exception) { done(null, e.message) } finally { file.delete() }
-                                    }
-                                    override fun onWriteFailed(error: CharSequence?) { adapter.onFinish(); try { fd.close() } catch (_: Exception) {}; file.delete(); done(null, "Print Write Failed") }
-                                })
-                            }
-                            override fun onLayoutFailed(error: CharSequence?) { adapter.onFinish(); try { fd.close() } catch (_: Exception) {}; file.delete(); done(null, "Print Layout Failed") }
-                        }, null)
+                        renderToPdf(view, done)
+
                     } catch (e: Exception) { done(null, e.message ?: "Print Failed") }
                 }
                 if (hideJs.isNotBlank()) view.evaluateJavascript(hideJs) { view.postDelayed(print, 800) }
@@ -342,6 +321,36 @@ class MainActivity : Activity() {
         }
         wv.loadUrl(url)
         wv.postDelayed({ done(null, "Print Timed Out") }, 60000)
+    }
+
+    /* Renders the loaded WebView page into an A4-ratio PDF via PdfDocument. The SDK marks
+       PrintDocumentAdapter's callbacks package-private, so the print-adapter drive cannot compile;
+       drawing the page ourselves is the reliable path for these simple official receipt pages. */
+    private fun renderToPdf(view: WebView, done: (Any?, String?) -> Unit) {
+        try {
+            val wPx = 794
+            view.measure(android.view.View.MeasureSpec.makeMeasureSpec(wPx, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED))
+            val contentH = view.measuredHeight.coerceAtLeast((view.contentHeight * view.scale).toInt()).coerceAtLeast(1)
+            view.layout(-5000, 0, -5000 + wPx, contentH)
+            val pageH = (wPx * 297f / 210f).toInt()
+            val pages = kotlin.math.max(1, kotlin.math.min(12, kotlin.math.ceil(contentH / pageH.toDouble()).toInt()))
+            val pdf = android.graphics.pdf.PdfDocument()
+            val file = File(cacheDir, "print-${System.currentTimeMillis()}.pdf")
+            try {
+                for (i in 0 until pages) {
+                    val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(wPx, pageH, i + 1).create())
+                    page.canvas.save()
+                    page.canvas.translate(0f, -i * pageH.toFloat())
+                    view.draw(page.canvas)
+                    page.canvas.restore()
+                    pdf.finishPage(page)
+                }
+                java.io.FileOutputStream(file).use { pdf.writeTo(it) }
+            } finally { pdf.close() }
+            val b64 = Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
+            file.delete()
+            done(JSONObject().put("b64", b64).put("pages", pages), null)
+        } catch (e: Exception) { done(null, e.message ?: "Print Failed") }
     }
 
     private fun saveDownload(name: String, bytes: ByteArray, mime: String): JSONObject {
