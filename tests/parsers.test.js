@@ -44,6 +44,27 @@ t('status page: variants for approved / rejected / zero docs / upload form', () 
   const f = P.aspFormFields(zero);
   assert.ok('__VIEWSTATE' in f && '__EVENTVALIDATION' in f);
 });
+
+t('selectChoices picks real doc-type options, keeps chosen ones', () => {
+  const form = '<form>' +
+    '<select name="ddlDoc1"><option value="">--Select--</option><option value="12">Certified Copy of Registered agreement to sale</option></select>' +
+    '<select name="ddlDoc2"><option value="0">--Select--</option><option value="34">Form X</option></select>' +
+    '<select name="ddlKeep"><option value="">--Select--</option><option value="9" selected>Already Picked</option></select>' +
+    '<select name="ddlEmpty"><option value="">--Select--</option></select>' +
+    '</form>';
+  const sels = P.selectChoices(form);
+  assert.strictEqual(sels.length, 4);
+  assert.strictEqual(sels[0].needsPick, true); assert.strictEqual(sels[0].chosen, '12');
+  assert.strictEqual(sels[1].needsPick, true); assert.strictEqual(sels[1].chosen, '34');
+  assert.strictEqual(sels[2].needsPick, false); assert.strictEqual(sels[2].chosen, '9');
+  assert.strictEqual(sels[3].needsPick, true); assert.strictEqual(sels[3].chosen, null);
+  // overlay like core.js does: only unselected dropdowns with a real choice
+  const fields = { ddlDoc1: '', ddlDoc2: '0', ddlKeep: '9' };
+  sels.forEach(s => { if (s.needsPick && s.chosen != null) fields[s.name] = s.chosen; });
+  assert.strictEqual(fields.ddlDoc1, '12');
+  assert.strictEqual(fields.ddlDoc2, '34');
+  assert.strictEqual(fields.ddlKeep, '9');
+});
 t('classifyStatus wording', () => {
   assert.strictEqual(P.classifyStatus('Application Submitted'), 'pending');
   assert.strictEqual(P.classifyStatus('Documents Uploaded'), 'pending');
@@ -317,6 +338,13 @@ t('submit: site error is an error (nothing sent): Please check Terms And Conditi
   const r = P.classifySubmit({ appNo: '', text: 'form', msgs: ['Please check Terms And Conditions'], alive: true, settledMs: 0, elapsed: 900 });
   assert.strictEqual(r.kind, 'error'); assert.ok(/terms/i.test(r.msg));
 });
+t('submit: stuck on the site\'s own Loading curtain after 15 s: unclear early (the number comes by SMS), never a 60 s spinner', () => {
+  assert.strictEqual(P.classifySubmit({ appNo: '', text: 'Loading. Please wait.', msgs: [], alive: true, settledMs: 0, elapsed: 5000 }).kind, 'wait');
+  const r = P.classifySubmit({ appNo: '', text: 'Loading. Please wait.', msgs: [], alive: true, settledMs: 0, elapsed: 16000 });
+  assert.strictEqual(r.kind, 'unclear'); assert.ok(/loading/i.test(r.msg));
+  const r2 = P.classifySubmit({ appNo: '27654321', text: 'Loading. Please wait.', msgs: [], alive: true, settledMs: 0, elapsed: 16000 });
+  assert.strictEqual(r2.kind, 'ok');
+});
 t('submit: still on the form, no message: wait, then unclear after 45 s (never ok)', () => {
   assert.strictEqual(P.classifySubmit({ appNo: '', text: 'form', msgs: [], alive: true, settledMs: 0, elapsed: 2000 }).kind, 'wait');
   assert.strictEqual(P.classifySubmit({ appNo: '', text: 'form', msgs: [], alive: true, settledMs: 0, elapsed: 46000 }).kind, 'unclear');
@@ -385,3 +413,56 @@ t('upcomingBillDate + nameMatchesBill + addressMatchesBill (Approved bill check)
 });
 
 console.log(`\n${n} tests passed (incl. 1.2.0)`);
+
+t('receipt page: real (anonymised) Receipt.aspx parses', () => {
+  const r = P.parseReceiptPage(fx('receipt-page.html'));
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.receiptNo, '1234567890123');
+  assert.strictEqual(r.txnNo, '1234567890123');
+  assert.strictEqual(r.receiptDate, '01-12-2026 10:00:00 Hrs');
+  assert.strictEqual(r.billType, 'LT');
+  assert.strictEqual(r.consumerNo, '001122334455');
+  assert.strictEqual(r.oldName, 'TEST CONSUMER');
+  assert.strictEqual(r.newName, 'TEST CONSUMER');
+  assert.strictEqual(r.buSub, '4000 / TEST S/DN.');
+  assert.strictEqual(r.division, 'TEST DIVISION (400)');
+  assert.strictEqual(r.circle, 'TEST CIRCLE (500)');
+  assert.strictEqual(r.receiptType, '91-Change in Name');
+  assert.strictEqual(r.amount, 'Rs.120');
+  assert.strictEqual(r.total, 'Rs.120');
+  assert.strictEqual(r.payMode, 'UPI');
+  assert.strictEqual(r.gateway, 'SBIEPAY');
+  assert.strictEqual(r.items.length, 1);
+  assert.strictEqual(r.items[0].desc, 'PROCESSING_FEE');
+  assert.strictEqual(r.items[0].amount, '120');
+  assert.strictEqual(P.parseReceiptPage('<html><body>hello</body></html>').ok, false);
+});
+
+t('payment summary page: transaction details + view receipt link', () => {
+  const html = '<html><body><h3>Payment Receipt</h3><div>Transaction Details</div><table>' +
+    '<tr><td>Consumer Number</td><td>002211480711</td></tr>' +
+    '<tr><td>Billing Unit</td><td>4360</td></tr>' +
+    '<tr><td>Consumer Name</td><td>TEST CONSUMER</td></tr>' +
+    '<tr><td>Transaction Amount</td><td>130</td></tr>' +
+    '<tr><td>Transaction ID</td><td>9246722625933</td></tr>' +
+    '<tr><td>Status</td><td>Success</td></tr>' +
+    '<tr><td>Receipt Amount (in Rs.)</td><td>130</td></tr>' +
+    '<tr><td>Payment Updated Date</td><td>02-12-2026 18:32:00</td></tr>' +
+    '</table><a href="Receipt.aspx?A=abc&B=def">View Receipt</a></body></html>';
+  const s = P.parsePaymentSummary(html);
+  assert.strictEqual(s.ok, true);
+  assert.strictEqual(s.consumerNo, '002211480711');
+  assert.strictEqual(s.billingUnit, '4360');
+  assert.strictEqual(s.consumerName, 'TEST CONSUMER');
+  assert.strictEqual(s.txnAmount, '130');
+  assert.strictEqual(s.txnId, '9246722625933');
+  assert.strictEqual(s.status, 'Success');
+  assert.strictEqual(s.receiptAmount, '130');
+  assert.strictEqual(s.paymentDate, '02-12-2026 18:32:00');
+  assert.strictEqual(s.viewReceiptUrl, 'https://css.mahadiscom.in/UI/Receipts/Receipt.aspx?A=abc&B=def');
+  // postback button variant
+  const pb = html.replace('<a href="Receipt.aspx?A=abc&B=def">View Receipt</a>', '<input type="submit" name="btnViewReceipt" value="View Receipt" />');
+  const s2 = P.parsePaymentSummary(pb);
+  assert.strictEqual(s2.viewReceiptPost, 'btnViewReceipt');
+  assert.strictEqual(P.parsePaymentSummary('<html><body>nope</body></html>').ok, false);
+});
