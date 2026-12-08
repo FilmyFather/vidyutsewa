@@ -1383,13 +1383,12 @@
   function b64OfDataUrl(u) { return String(u).split(',')[1] || ''; }
   function jpegDims(b64) { var bytes = D.bytesFromB64(b64), i = D.jpegInfo(bytes); return { bytes: bytes, w: i && i.w, h: i && i.h }; }
   NAUI.finishReceipt = async function (kv, s) {
+    NA.rcptArgs = [kv, s];
     NA.busy = t('Saving The Receipt...'); NA.err = ''; rerender(true);
     try {
       var rows = (kv || []).filter(function (r) { return r[1] && !/view|print|download/i.test(r[0]); }).slice(0, 14);
       if (!rows.length) rows = [[t('Status'), 'Success'], [t('Application Number'), NA.appNo]];
-      var lg = await Drv.d('logo').catch(function () { return null; });
-      var dataUrl = await makeReceiptImage(rows, lg && lg.ok ? lg.dataUrl : ''), imgB64 = b64OfDataUrl(dataUrl);
-      var pdfB64 = '', how = 'app';
+      var pdfB64 = '', how = 'none';
       // 1) the official PDF behind "View Receipt" (same session)
       var v = await Drv.d('viewByFetch', SP.viewReceipt).catch(function (e) { return { ok: false, err: e.message }; });
       diag('receipt', 'official pdf by fetch', v && v.ok && /pdf/i.test(v.ct || ''), (v && (v.err || v.ct)) + ' ' + (v && v.how || ''));
@@ -1401,36 +1400,45 @@
         var url = dr && dr.opened && dr.opened[dr.opened.length - 1];
         if (url) { var v2 = await Drv.ev('__vsd.fetchB64(' + JSON.stringify(url) + ')').catch(function () { return null; }); if (v2 && v2.ok && (/pdf/i.test(v2.ct || '') || String(atobSafe(v2.b64).slice(0, 4)) === '%PDF')) { pdfB64 = v2.b64; how = 'official'; } }
       }
-      // 3) fall back to a PDF made from the receipt picture (stated plainly in the app)
-      if (!pdfB64) { var j = jpegDims(imgB64); pdfB64 = D.b64FromBytes(D.buildPdf([{ bytes: j.bytes, w: j.w, h: j.h }])); how = 'app'; }
-      var imgName = P.receiptName(NA.appNo, 'jpg'), pdfName = P.receiptName(NA.appNo, 'pdf'), sumName = 'ReceiptSummary_' + NA.appNo + '.jpg';
-      var where = {};
-      await Native.call('saveDoc', { id: NA.appNo, slot: 'receiptimg', name: imgName, b64: imgB64 });
-      await Native.call('saveDoc', { id: NA.appNo, slot: 'receiptpdf', name: pdfName, b64: pdfB64 });
-      await Native.call('saveDoc', { id: NA.appNo, slot: 'receiptsum', name: sumName, b64: imgB64 }).catch(function () {});
-      try { where.img = await Native.call('saveDownload', { name: imgName, b64: imgB64, mime: 'image/jpeg' }); where.pdf = await Native.call('saveDownload', { name: pdfName, b64: pdfB64, mime: 'application/pdf' }); } catch (e) { where.err = e.message; }
+      // Only the OFFICIAL receipt PDF is saved. No picture or PDF drawn by the app.
       var pick = function (k) { var r0 = rows.filter(function (r) { return k.test(r[0]); })[0]; return r0 ? r0[1] : ''; };
-      NA.receipt = { rows: rows, how: how, imgName: imgName, pdfName: pdfName, imgSize: Math.round(imgB64.length * 3 / 4), pdfSize: Math.round(pdfB64.length * 3 / 4), where: where.err ? '' : (where.img && where.img.where) || '', saveErr: where.err || '', imgUrl: dataUrl };
+      if (!pdfB64) {
+        NA.receipt = { rows: rows, how: 'none', pdfName: '', pdfSize: 0, where: '', saveErr: '' };
+        if (S().settings.notify !== false) Native.call('notify', { title: t('Official Receipt Not Available Yet') + ' - ' + NA.appNo, body: t('Payment Is Done. Open The App And Tap Retry To Fetch The Official Receipt.') }).catch(function () {});
+        NA.busy = ''; clearTimeout(pollT); clearInterval(tickT); setStep('receipt');
+        return;
+      }
+      var pdfName = P.receiptName(NA.appNo, 'pdf'), where = {};
+      await Native.call('saveDoc', { id: NA.appNo, slot: 'receiptpdf', name: pdfName, b64: pdfB64 });
+      try { where.pdf = await Native.call('saveDownload', { name: pdfName, b64: pdfB64, mime: 'application/pdf' }); } catch (e) { where.err = e.message; }
+      NA.receipt = { rows: rows, how: 'official', pdfName: pdfName, pdfSize: Math.round(pdfB64.length * 3 / 4), where: where.err ? '' : (where.pdf && where.pdf.where) || '', saveErr: where.err || '' };
       var a = VS.findApp(NA.appNo);
-      if (a) { a.receipt = { at: Date.now(), imgName: imgName, pdfName: pdfName, sumName: sumName, imgSize: NA.receipt.imgSize, pdfSize: NA.receipt.pdfSize, pdfSource: how, txn: pick(/transaction|txn|payment id|receipt/i), amount: pick(/amount/i), status: 'Success' }; a.history = a.history || []; a.history.push({ t: Date.now(), text: 'Fee Paid - Receipt Saved' }); VS.changed(); VS.log('added', 'Receipt Saved - ' + a.id, a.id); }
-      if (S().settings.notify !== false) Native.call('notify', { title: t('Receipt Ready') + ' - ' + NA.appNo, body: t('Payment Successful. Receipt Image And PDF Are Saved.') }).catch(function () {});
+      if (a) { a.receipt = { at: Date.now(), imgName: '', pdfName: pdfName, sumName: '', pdfSize: NA.receipt.pdfSize, pdfSource: 'official', txn: pick(/transaction|txn|payment id|receipt/i), amount: pick(/amount/i), status: 'Success' }; a.history = a.history || []; a.history.push({ t: Date.now(), text: 'Fee Paid - Official Receipt Saved' }); VS.changed(); VS.log('added', 'Receipt Saved - ' + a.id, a.id); }
+      if (S().settings.notify !== false) Native.call('notify', { title: t('Receipt Ready') + ' - ' + NA.appNo, body: t('Payment Successful. The Official Receipt PDF Is Saved.') }).catch(function () {});
       NA.busy = ''; clearTimeout(pollT); clearInterval(tickT); setStep('receipt');
     } catch (e) { NA.busy = ''; NA.err = t('Could Not Save The Receipt') + ': ' + (e.message || e); rerender(true); }
   };
   function atobSafe(b) { try { return atob((b || '').slice(0, 12)); } catch (e) { return ''; } }
   NAUI.views.receipt = function () {
     var R = NA.receipt || { rows: [] };
-    var body = stepsBar() + errBox() + '<div class="card glow" style="text-align:center"><div class="acc">' + ic('check', 34) + '</div><b>' + t('Payment Successful') + '</b><div class="tiny muted">' + t('Application Number') + ' ' + esc(NA.appNo) + '</div></div>' +
-      (R.imgUrl ? '<img src="' + R.imgUrl + '" style="width:100%;border-radius:12px;border:1px solid var(--line)" onclick="NAUI.viewImg()">' : '') +
-      '<div class="card small"><div class="row">' + ic('file', 16) + '<div class="grow">' + esc(R.imgName || '') + ' \u2022 ' + D.fmtSize(R.imgSize || 0) + '</div></div><div class="row" style="margin-top:6px">' + ic('file', 16) + '<div class="grow">' + esc(R.pdfName || '') + ' \u2022 ' + D.fmtSize(R.pdfSize || 0) + '</div></div>' +
-      '<div class="tiny muted" style="margin-top:6px">' + t('Saved In The Documents Vault') + (R.where ? ' ' + t('And On The Phone') + ': ' + esc(R.where.replace(/\/[^/]*$/, '')) : '') + '</div>' +
-      (R.saveErr ? '<div class="tiny" style="color:var(--cr)">' + esc(R.saveErr) + '</div>' : '') +
-      (R.how === 'app' ? '<div class="tiny" style="color:var(--cp);margin-top:4px">' + t('This PDF Was Made By The App From The Receipt. The Official PDF Button Could Not Be Read.') + '</div>' : '<div class="tiny acc" style="margin-top:4px">' + t('PDF Is The Official MSEDCL Receipt.') + '</div>') + '</div>' +
-      '<button class="btn wa" onclick="NAUI.shareReceipt()">' + ic('wa', 18) + t('Send Image + PDF On WhatsApp') + '</button>' +
-      '<div class="btns2"><button class="btn out" onclick="NAUI.viewImg()">' + ic('image', 16) + t('View Image') + '</button><button class="btn out" onclick="UI.preview(\'' + NA.appNo + '\',\'receiptpdf\',null,\'' + esc(R.pdfName || '') + '\')">' + ic('eye', 16) + t('View PDF') + '</button></div>' +
-      '<button class="btn pri" onclick="NAUI.finishLater()">' + t('Done') + '</button>';
+    var head = stepsBar() + errBox() + '<div class="card glow" style="text-align:center"><div class="acc">' + ic('check', 34) + '</div><b>' + t('Payment Successful') + '</b><div class="tiny muted">' + t('Application Number') + ' ' + esc(NA.appNo) + '</div></div>';
+    var body;
+    if (R.how !== 'official') {
+      body = head + '<div class="card small" style="text-align:center"><b>' + t('Official Receipt Not Available Yet') + '</b><div class="tiny muted" style="margin-top:6px">' + t('The Official Site Did Not Give The Receipt PDF Yet. The App Never Makes Its Own Receipt. Tap Retry.') + '</div></div>' +
+        '<button class="btn pri" onclick="NAUI.retryReceipt()">' + ic('refresh', 17) + t('Retry') + '</button>' +
+        '<button class="btn ghost" style="margin-top:8px" onclick="NAUI.finishLater()">' + t('Done') + '</button>';
+    } else {
+      body = head + '<div class="card small"><div class="row">' + ic('file', 16) + '<div class="grow">' + esc(R.pdfName || '') + ' \u2022 ' + D.fmtSize(R.pdfSize || 0) + '</div></div>' +
+        '<div class="tiny muted" style="margin-top:6px">' + t('Saved In The Documents Vault') + (R.where ? ' ' + t('And On The Phone') + ': ' + esc(R.where.replace(/\/[^/]*$/, '')) : '') + '</div>' +
+        (R.saveErr ? '<div class="tiny" style="color:var(--cr)">' + esc(R.saveErr) + '</div>' : '') +
+        '<div class="tiny acc" style="margin-top:4px">' + t('PDF Is The Official MSEDCL Receipt.') + '</div></div>' +
+        '<button class="btn wa" onclick="NAUI.shareReceipt()">' + ic('wa', 18) + t('Send PDF On WhatsApp') + '</button>' +
+        '<div class="btns2"><button class="btn out" onclick="UI.preview(\'' + NA.appNo + '\',\'receiptpdf\',null,\'' + esc(R.pdfName || '') + '\')">' + ic('eye', 16) + t('View PDF') + '</button></div>' +
+        '<button class="btn pri" onclick="NAUI.finishLater()">' + t('Done') + '</button>';
+    }
     return { body: body, title: t('Receipt') };
   };
+  NAUI.retryReceipt = function () { var x = NA && NA.rcptArgs; if (x) return NAUI.finishReceipt(x[0], x[1]); toast(t('Open The Application And Check Again Later')); };
   NAUI.viewImg = function () { var R = NA && NA.receipt; if (R && R.imgUrl) UI.sheet('<div class="row between"><h3>' + esc(R.imgName) + '</h3><button class="iconbtn" onclick="UI.closeSheet()">' + ic('x') + '</button></div><img src="' + R.imgUrl + '" style="width:100%">'); };
   async function receiptFiles(id) {
     var i = await Native.call('readDoc', { id: id, slot: 'receiptimg' }), p = await Native.call('readDoc', { id: id, slot: 'receiptpdf' }), out = [];
