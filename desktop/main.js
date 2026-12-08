@@ -166,6 +166,17 @@ const handlers = {
     n.show(); return true;
   },
   openExternal: (a) => { if (/^(https?|mailto|tel):/i.test(a.url)) shell.openExternal(a.url); return true; },
+  printUrlPdf: async (a) => {
+    const ow = new BrowserWindow({ show: false, width: 900, height: 1200, webPreferences: { partition: 'persist:official', sandbox: true } });
+    try {
+      ow.webContents.setUserAgent(UA);
+      await ow.loadURL(a.url);
+      if (a.hideJs) await ow.webContents.executeJavaScript(a.hideJs).catch(() => {});
+      await new Promise((r) => setTimeout(r, 1200));
+      const pdf = await ow.webContents.printToPDF({ printBackground: true });
+      return { b64: pdf.toString('base64'), pages: 0 };
+    } finally { ow.destroy(); }
+  },
   openOfficial,
   clearWebSession: async () => { for (const p of ['persist:official', 'vs-ui', 'vs-css', 'vs-check']) await session.fromPartition(p).clearStorageData(); return true; },
   storageInfo: () => ({ docs: dirSize(path.join(userDir(), 'vault')), cache: dirSize(path.join(userDir(), 'Cache')) + dirSize(path.join(userDir(), 'Partitions')) }),
