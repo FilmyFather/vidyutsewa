@@ -3,11 +3,24 @@
    CHANGELOG.md and the GitHub release notes are generated from it: node tools/gen-changelog.js */
 (function () {
   window.VS_RELEASE = {
-    version: '1.2.0',
+    version: '1.2.1',
     graceDays: 15, // used only if the update manifest has no valid graceDays
     manifestUrl: 'https://raw.githubusercontent.com/FilmyFather/vidyutsewa/main/update/latest.json'
   };
   window.VS_CHANGELOG = [
+  {
+    "v": "1.2.1",
+    "date": "2026-12-08",
+    "items": [
+      "Mobile Number And Email Update Inside The App, Same Subscription As The Standalone Number Update App",
+      "Telegram OTP Login With Profile And Application Sync Across Your Devices",
+      "Fixed Document Upload: Document Types Are Selected Before Files, So Auto Re-Upload After Rejection Works",
+      "Pay Name-Change Processing Fee By UPI QR Inside The App",
+      "Receipts Saved As Both Transaction Summary Image And Official Receipt PDF",
+      "Bill Payment QR Flow: Type The Captcha In The App And The UPI QR Loads Automatically, For Energy Bill And Security Deposit Both",
+      "Pay Fee Card Shows The Actual Official Demand Amount"
+    ]
+  },
   {
     "v": "1.2.0",
     "date": "2026-12-05",
