@@ -15,7 +15,8 @@
       "Official Receipts Saved Two Ways: The Receipt Page Printed To PDF And The View Receipt PDF, In Old And New Applications Both",
       "Payment Receipt History By Consumer Number: Last 12 Months With Amount, Date And Receipt PDF From The Official Site",
       "Official Pages Now Open In English Instead Of Marathi",
-      "Fixed Light Bill Payment QR Not Loading In The App"
+      "Fixed Light Bill Payment QR Not Loading In The App",
+      "Mobile Number And Email Update Now In Guest Services: Opens The Official MSEDCL Consumer Contact Page, No Login Needed"
     ]
   },
   {
