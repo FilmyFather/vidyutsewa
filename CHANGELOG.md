@@ -2,10 +2,17 @@
 
 Generated from web/js/changelog.js (the same text the app shows in What's New). Newest first.
 
+## 1.2.2 (2026-12-08)
+
+- Telegram OTP Login And Sync Screen: Sign In With Your Number, Get The OTP On Telegram And Sync Applications Across Devices
+- Bill History And Payment Receipt History Now In The Three-Line Menu, Bill Screen Stays Simple
+- Name Correction Re-Upload Now Picks The PAN Card Option Automatically And Shows Uploaded And Confirmed Only After The Official Page Count Goes Up
+- Official Receipts Only: The App No Longer Draws Its Own Receipt, And Shows Official Receipt Not Available Yet With A Retry Button If The PDF Is Missing
+- Mobile Number And Email Update Removed From The App Menu
+- Corrected The 1.2.1 Notes: The Number Update And Telegram Login Screens Were Not Part Of That Release
+
 ## 1.2.1 (2026-12-08)
 
-- Mobile Number And Email Update Inside The App, Same Subscription As The Standalone Number Update App
-- Telegram OTP Login With Profile And Application Sync Across Your Devices
 - Fixed Document Upload: Document Types Are Selected Before Files, So Auto Re-Upload After Rejection Works
 - Pay Name-Change Processing Fee By UPI QR Inside The App
 - Receipts Saved As Both Transaction Summary Image And Official Receipt PDF
