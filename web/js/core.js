@@ -223,33 +223,45 @@
     if (String(atob(String(r.body).slice(0, 16))).indexOf('%PDF') === 0) return { pdf: r.body };
     return { html: utf8FromB64(r.body) };
   }
+  /* The official Receipt page (Receipt.aspx), printed to PDF on the device itself. Nothing is drawn by the app. */
+  var RECEIPT_HIDE_JS = "(function(){['divLanguage','divPrint'].forEach(function(i){var e=document.getElementById(i);if(e)e.style.display='none';});})()";
+  async function printReceiptPage(url) {
+    if (!url) return '';
+    try { var r = await Native.call('printUrlPdf', { url: url, hideJs: RECEIPT_HIDE_JS }); return (r && r.b64) || ''; } catch (e) { return ''; }
+  }
   async function saveReceiptFromStatus(a, p) {
-    if (!a || !a.receiptNo || a.receipt) return false;
-    var pdfName = P.receiptName(a.id, 'pdf'), imgName = P.receiptName(a.id, 'jpg'), sumName = 'ReceiptSummary_' + a.id + '.jpg';
-    var how = '', pdfB64 = '', imgB64 = '', sumB64 = '', rp = null, ps = null;
+    if (!a || !a.receiptNo) return false;
+    if (a.receipt && a.receipt.pdfSource === 'official' && a.receipt.pageName) return false;
+    var pdfName = P.receiptName(a.id, 'pdf'), pageName = 'ReceiptPage_' + a.id + '.pdf';
+    var pdfB64 = '', pageB64 = '', rp = null, ps = null;
     var rUrl = (p && p.receiptUrl) || a.receiptUrl || '';
     if (rUrl) {
       try {
         var f = await fetchPageOrPdf(rUrl);
-        if (f && f.pdf) { pdfB64 = f.pdf; how = 'official'; }
+        if (f && f.pdf) pdfB64 = f.pdf;
         else if (f && f.html) {
           var r1 = P.parseReceiptPage(f.html); if (r1.ok) rp = r1;
           if (!rp) {
             var s1 = P.parsePaymentSummary(f.html); if (s1.ok) ps = s1;
             if (ps && ps.viewReceiptUrl) {
               var f2 = await fetchPageOrPdf(ps.viewReceiptUrl).catch(function () { return null; });
-              if (f2 && f2.pdf) { pdfB64 = f2.pdf; how = 'official'; }
+              if (f2 && f2.pdf) pdfB64 = f2.pdf;
               else if (f2 && f2.html) { var r2 = P.parseReceiptPage(f2.html); if (r2.ok) rp = r2; }
             }
           }
         }
       } catch (e) {}
     }
-    // Only the official receipt PDF is kept. Nothing is drawn by the app.
-    if (how !== 'official') pdfB64 = '';
-    if (!pdfB64) return false;
-    await Native.call('saveDoc', { id: a.id, slot: 'receiptpdf', name: pdfName, b64: pdfB64 });
-    a.receipt = { at: Date.now(), pdfName: pdfName, imgName: imgB64 ? imgName : '', sumName: sumB64 ? sumName : '', txn: (rp && (rp.txnNo || rp.receiptNo)) || a.receiptNo || '', amount: (rp && (rp.total || rp.amount)) || (a.receiptAmount ? 'Rs. ' + a.receiptAmount : (a.fee ? 'Rs. ' + a.fee : '')), status: 'Success', pdfSource: how };
+    // The receipt page itself (Receipt.aspx): always printed to PDF too, so the application keeps both official forms.
+    var pageUrl = /Receipt\.aspx/i.test(rUrl) ? rUrl : (ps && ps.viewReceiptUrl) || '';
+    if (pageUrl && !(a.receipt && a.receipt.pageName)) pageB64 = await printReceiptPage(pageUrl);
+    if (!pdfB64 && !pageB64) return false;
+    var hasOld = a.receipt && a.receipt.pdfSource;
+    if (pdfB64) await Native.call('saveDoc', { id: a.id, slot: 'receiptpdf', name: pdfName, b64: pdfB64 });
+    if (pageB64) await Native.call('saveDoc', { id: a.id, slot: 'receiptpage', name: pageName, b64: pageB64 });
+    var how = pdfB64 ? 'official' : 'official-page';
+    a.receipt = { at: (hasOld && a.receipt.at) || Date.now(), pdfName: pdfB64 ? pdfName : ((hasOld && a.receipt.pdfName) || ''), pageName: pageB64 ? pageName : ((hasOld && a.receipt.pageName) || ''),
+      txn: (rp && (rp.txnNo || rp.receiptNo)) || a.receiptNo || '', amount: (rp && (rp.total || rp.amount)) || (a.receiptAmount ? 'Rs. ' + a.receiptAmount : (a.fee ? 'Rs. ' + a.fee : '')), status: 'Success', pdfSource: how };
     a.history = a.history || []; a.history.push({ t: Date.now(), text: 'Fee Paid - Receipt Saved' });
     log('receipt', 'Receipt Saved - ' + a.id, a.id);
     return true;
