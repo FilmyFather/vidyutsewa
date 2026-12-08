@@ -269,6 +269,14 @@
     return null;
   }
 
+  /* wss.mahadiscom.in pages default to Marathi; Lang=English renders the same page in English. */
+  function enUrl(url) {
+    var u = String(url || '');
+    if (!/^https:\/\/wss\.mahadiscom\.in\//i.test(u)) return u;
+    if (/[?&]Lang=/i.test(u)) return u;
+    return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'Lang=English';
+  }
+
   /* ---------- Bill (mobileapp.mahadiscom.in RecentBill / PreviousBill) ---------- */
   function billUrl(cno, yymm) {
     cno = String(cno).trim();
@@ -721,7 +729,7 @@
     validConsumerNo: validConsumerNo, validAppId: validAppId, classifyStatus: classifyStatus,
     parseStatusPage: parseStatusPage, statusUrl: statusUrl, aspFormFields: aspFormFields, selectChoices: selectChoices, uploadButton: uploadButton,
     parseReceiptPage: parseReceiptPage, parsePaymentSummary: parsePaymentSummary,
-    billUrl: billUrl, billHistoryUrl: billHistoryUrl, paymentHistoryUrl: paymentHistoryUrl, parseBill: parseBill, parseBillHistory: parseBillHistory, parsePaymentHistory: parsePaymentHistory, parseMoney: parseMoney, parseArrearsAmount: parseArrearsAmount, checkArrearsGate: checkArrearsGate, upcomingBillDate: upcomingBillDate, nameMatchesBill: nameMatchesBill, addressMatchesBill: addressMatchesBill, yymmLabel: yymmLabel, prevMonths: prevMonths,
+    billUrl: billUrl, billHistoryUrl: billHistoryUrl, paymentHistoryUrl: paymentHistoryUrl, enUrl: enUrl, parseBill: parseBill, parseBillHistory: parseBillHistory, parsePaymentHistory: parsePaymentHistory, parseMoney: parseMoney, parseArrearsAmount: parseArrearsAmount, checkArrearsGate: checkArrearsGate, upcomingBillDate: upcomingBillDate, nameMatchesBill: nameMatchesBill, addressMatchesBill: addressMatchesBill, yymmLabel: yymmLabel, prevMonths: prevMonths,
     findApplicationId: findApplicationId, safeFileName: safeFileName, uploadName: uploadName, docSlots: docSlots, docName: docName, guessSlot: guessSlot, fillTemplate: fillTemplate,
     parseMsedclDate: parseMsedclDate, versionNewer: versionNewer,
     NAME_MAX: NAME_MAX, isMS: isMS, upName: upName, verhoeffValid: verhoeffValid, validAadhaar: validAadhaar, aadhaarWaived: aadhaarWaived, aadhaarReply: aadhaarReply, filterConsumers: filterConsumers, composeName: composeName, nameLength: nameLength, clampName: clampName, validEmail: validEmail, validMobile: validMobile,
