@@ -2,6 +2,13 @@
 
 Generated from web/js/changelog.js (the same text the app shows in What's New). Newest first.
 
+## 1.2.4 (2026-12-08)
+
+- Official Receipts Saved Two Ways: The Receipt Page Printed To PDF And The View Receipt PDF, In Old And New Applications Both
+- Payment Receipt History By Consumer Number: Last 12 Months With Amount, Date And Receipt PDF From The Official Site
+- Official Pages Now Open In English Instead Of Marathi
+- Fixed Light Bill Payment QR Not Loading In The App
+
 ## 1.2.3 (2026-12-08)
 
 - Fixed 1.2.2: Old App-Made Receipt Pictures And Summary Buttons Are Removed, Only The Official Receipt PDF Is Shown
