@@ -3,11 +3,21 @@
    CHANGELOG.md and the GitHub release notes are generated from it: node tools/gen-changelog.js */
 (function () {
   window.VS_RELEASE = {
-    version: '1.2.3',
+    version: '1.2.4',
     graceDays: 15, // used only if the update manifest has no valid graceDays
     manifestUrl: 'https://raw.githubusercontent.com/FilmyFather/vidyutsewa/main/update/latest.json'
   };
   window.VS_CHANGELOG = [
+  {
+    "v": "1.2.4",
+    "date": "2026-12-08",
+    "items": [
+      "Official Receipts Saved Two Ways: The Receipt Page Printed To PDF And The View Receipt PDF, In Old And New Applications Both",
+      "Payment Receipt History By Consumer Number: Last 12 Months With Amount, Date And Receipt PDF From The Official Site",
+      "Official Pages Now Open In English Instead Of Marathi",
+      "Fixed Light Bill Payment QR Not Loading In The App"
+    ]
+  },
   {
     "v": "1.2.3",
     "date": "2026-12-08",
