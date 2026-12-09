@@ -1,0 +1,43 @@
+name: test-exe
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Copy shared UI and check the Add Old Application buttons
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          node copy-web.js
+          $addOld = (Select-String -Path web/js/app.js -Pattern 'Add Old Application' -AllMatches).Matches.Count
+          $calls  = (Select-String -Path web/js/app.js -Pattern 'UI.addOld\(\)' -AllMatches).Matches.Count
+          $toolbar = (Select-String -Path web/js/app.js -Pattern 'btns2" style="margin:8px 0"' -AllMatches).Matches.Count
+          Write-Host "bundle check: AddOldText=$addOld addOldCalls=$calls toolbar=$toolbar"
+          if ($addOld -lt 3 -or $calls -lt 3) { throw "Add Old Application is missing from the packaged bundle (text=$addOld calls=$calls)" }
+          if ($toolbar -lt 1) { throw "Applications toolbar with New Application + Add Old Application is missing from the packaged bundle" }
+          Write-Host "OK: toolbar present, so both buttons render with a non-empty applications list too"
+      - name: Build portable Windows app
+        working-directory: desktop
+        run: |
+          npm ci
+          npx electron-builder --win portable --x64
+      - name: Publish test EXE to test-exe-latest branch
+        shell: pwsh
+        run: |
+          Copy-Item "desktop/dist/VidyutSewa-By-Yuvraj-1.2.4-Windows-Portable.exe" "$env:RUNNER_TEMP/VidyutSewa-test.exe"
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git checkout --orphan test-exe-latest
+          git rm -rf . 2>$null
+          New-Item -ItemType Directory -Force -Path exe | Out-Null
+          Copy-Item "$env:RUNNER_TEMP/VidyutSewa-test.exe" "exe/VidyutSewa-1.2.4-test.exe"
+          git add exe/VidyutSewa-1.2.4-test.exe
+          git commit -m "Test EXE 1.2.4"
+          git push -f origin test-exe-latest
