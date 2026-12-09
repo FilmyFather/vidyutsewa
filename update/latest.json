@@ -1,17 +1,21 @@
 {
-  "latestVersion": "1.2.2",
-  "releasedAt": "2026-12-08",
+  "latestVersion": "1.2.4",
+  "releasedAt": "2026-12-09",
   "graceDays": 15,
   "minSupported": "",
-  "apkUrl": "https://github.com/FilmyFather/vidyutsewa/releases/download/v1.2.2/VidyutSewa-By-Yuvraj-1.2.2.apk",
-  "installerUrl": "https://github.com/FilmyFather/vidyutsewa/releases/download/v1.2.2/VidyutSewa-By-Yuvraj-Setup-1.2.2.exe",
-  "releaseUrl": "https://github.com/FilmyFather/vidyutsewa/releases/tag/v1.2.2",
+  "apkUrl": "https://github.com/FilmyFather/vidyutsewa/releases/download/v1.2.4/VidyutSewa-By-Yuvraj-1.2.4.apk",
+  "installerUrl": "https://github.com/FilmyFather/vidyutsewa/releases/download/v1.2.4/VidyutSewa-By-Yuvraj-Setup-1.2.4.exe",
+  "releaseUrl": "https://github.com/FilmyFather/vidyutsewa/releases/tag/v1.2.4",
   "changelog": [
-    "Telegram OTP Login And Sync Screen: Sign In With Your Number, Get The OTP On Telegram And Sync Applications Across Devices",
-    "Bill History And Payment Receipt History Now In The Three-Line Menu, Bill Screen Stays Simple",
-    "Name Correction Re-Upload Now Picks The PAN Card Option Automatically And Shows Uploaded And Confirmed Only After The Official Page Count Goes Up",
-    "Official Receipts Only: The App No Longer Draws Its Own Receipt, And Shows Official Receipt Not Available Yet With A Retry Button If The PDF Is Missing",
-    "Mobile Number And Email Update Removed From The App Menu",
-    "Corrected The 1.2.1 Notes: The Number Update And Telegram Login Screens Were Not Part Of That Release"
+    "Official Receipts Saved Two Ways: The Receipt Page Printed To PDF And The View Receipt PDF, In Old And New Applications Both",
+    "Payment Receipt History By Consumer Number: Last Six Months With Amount, Date And Receipt PDF From The Official Site",
+    "Official Pages Now Open In English Instead Of Marathi",
+    "Fixed Light Bill Payment QR Not Loading In The App",
+    "Mobile Number And Email Update Now In Guest Services: Opens The Official MSEDCL Consumer Contact Page, No Login Needed",
+    "Bill And Receipt History Now Work Even When The Phone DNS Fails: The App Falls Back To DNS-Over-HTTPS For The Official Host",
+    "Add Old Application Is Now Always Visible: In The Applications Screen And On Desktop Too",
+    "Official Pages Like Bill Payment And Contact Update Now Open At Phone Size Instead Of A Tiny Desktop Page",
+    "Pay In Your UPI App For Bill And Security Deposit: Copy The Consumer Number, Pay Without Any Captcha, Then Check The Payment In The App",
+    "Payment Receipt History Now Shows The Six Months The Official Site Has, With The Paid Amount And Paid Date For Each Month"
   ]
 }
