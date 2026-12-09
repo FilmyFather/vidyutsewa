@@ -16,7 +16,8 @@
       "Payment Receipt History By Consumer Number: Last 12 Months With Amount, Date And Receipt PDF From The Official Site",
       "Official Pages Now Open In English Instead Of Marathi",
       "Fixed Light Bill Payment QR Not Loading In The App",
-      "Mobile Number And Email Update Now In Guest Services: Opens The Official MSEDCL Consumer Contact Page, No Login Needed"
+      "Mobile Number And Email Update Now In Guest Services: Opens The Official MSEDCL Consumer Contact Page, No Login Needed",
+      "Bill And Receipt History Now Work Even When The Phone DNS Fails: The App Falls Back To DNS-Over-HTTPS For The Official Host"
     ]
   },
   {
