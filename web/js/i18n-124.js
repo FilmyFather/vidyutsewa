@@ -14,7 +14,9 @@
 "Mobile Number And Email Update Now In Guest Services: Opens The Official MSEDCL Consumer Contact Page, No Login Needed": "गेस्ट सर्विस में अब मोबाइल नंबर और ईमेल अपडेट: आधिकारिक MSEDCL कंज्यूमर कॉन्टैक्ट पेज खुलता है, लॉगिन की जरूरत नहीं",
 "Mobile Number / Email Update": "मोबाइल नंबर / ईमेल अपडेट",
 "No Login Needed. Fill The Form Here; It Goes Straight To The Official MSEDCL Page.": "लॉगिन की जरूरत नहीं। फॉर्म यहीं भरें; यह सीधे आधिकारिक MSEDCL पेज पर जाता है।",
-"Bill And Receipt History Now Work Even When The Phone DNS Fails: The App Falls Back To DNS-Over-HTTPS For The Official Host": "बिल और रसीद हिस्ट्री अब फोन का DNS फेल होने पर भी चलेगी: ऐप आधिकारिक होस्ट के लिए DNS-Over-HTTPS का सहारा लेता है"
+"Bill And Receipt History Now Work Even When The Phone DNS Fails: The App Falls Back To DNS-Over-HTTPS For The Official Host": "बिल और रसीद हिस्ट्री अब फोन का DNS फेल होने पर भी चलेगी: ऐप आधिकारिक होस्ट के लिए DNS-Over-HTTPS का सहारा लेता है",
+"Add Old Application Is Now Always Visible: In The Applications Screen And On Desktop Too": "पुराना आवेदन जोड़ें विकल्प अब हमेशा दिखता है: आवेदन स्क्रीन में और डेस्कटॉप पर भी",
+"Official Pages Like Bill Payment And Contact Update Now Open At Phone Size Instead Of A Tiny Desktop Page": "बिल पेमेंट और कॉन्टैक्ट अपडेट जैसे आधिकारिक पेज अब छोटे डेस्कटॉप पेज की जगह फोन के साइज़ में खुलते हैं"
 });
   I18N.extend('mr', {
 "Official Receipts Saved Two Ways: The Receipt Page Printed To PDF And The View Receipt PDF, In Old And New Applications Both": "अधिकृत पावती दोन प्रकारांनी सेव्ह होते: Receipt पृष्ठाची PDF प्रिंट आणि View Receipt ची PDF, जुन्या आणि नवीन दोन्ही अर्जांमध्ये",
@@ -30,6 +32,8 @@
 "Mobile Number And Email Update Now In Guest Services: Opens The Official MSEDCL Consumer Contact Page, No Login Needed": "गेस्ट सेवेमध्ये आता मोबाईल नंबर आणि ईमेल अपडेट: अधिकृत MSEDCL कंझ्यूमर कॉन्टॅक्ट पेज उघडते, लॉगिनची गरज नाही",
 "Mobile Number / Email Update": "मोबाईल नंबर / ईमेल अपडेट",
 "No Login Needed. Fill The Form Here; It Goes Straight To The Official MSEDCL Page.": "लॉगिनची गरज नाही. फॉर्म इथेच भरा; तो थेट अधिकृत MSEDCL पेजवर जातो.",
-"Bill And Receipt History Now Work Even When The Phone DNS Fails: The App Falls Back To DNS-Over-HTTPS For The Official Host": "बिल आणि पावती हिस्ट्री आता फोनचा DNS बिघडला तरी चालेल: अ‍ॅप अधिकृत होस्टसाठी DNS-Over-HTTPS चा वापर करतो"
+"Bill And Receipt History Now Work Even When The Phone DNS Fails: The App Falls Back To DNS-Over-HTTPS For The Official Host": "बिल आणि पावती हिस्ट्री आता फोनचा DNS बिघडला तरी चालेल: अ‍ॅप अधिकृत होस्टसाठी DNS-Over-HTTPS चा वापर करतो",
+"Add Old Application Is Now Always Visible: In The Applications Screen And On Desktop Too": "जुना अर्ज जोडा पर्याय आता नेहमी दिसतो: अर्ज स्क्रीनमध्ये आणि डेस्कटॉपवरही",
+"Official Pages Like Bill Payment And Contact Update Now Open At Phone Size Instead Of A Tiny Desktop Page": "बिल पेमेंट आणि कॉन्टॅक्ट अपडेट अशी अधिकृत पृष्ठे आता लहान डेस्कटॉप पृष्ठाऐवजी फोनच्या आकारात उघडतात"
 });
 })();
