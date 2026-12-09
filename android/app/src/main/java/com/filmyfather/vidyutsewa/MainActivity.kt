@@ -153,6 +153,19 @@ class MainActivity : Activity() {
         }
     }
 
+    /* Opens whichever UPI app the phone has, so the person can pay from it directly (no captcha anywhere). */
+    private fun openUpi(): Boolean {
+        val pkgs = listOf(
+            "com.google.android.apps.nbu.paisa.user", "com.phonepe.app", "net.one97.paytm",
+            "in.org.npci.upiapp", "com.dreamplug.androidapp", "com.naviapp", "com.amazon.mShop.android.shopping"
+        )
+        for (pk in pkgs) {
+            val i = packageManager.getLaunchIntentForPackage(pk) ?: continue
+            try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true } catch (_: Exception) {}
+        }
+        return false
+    }
+
     private fun openExternal(url: String) {
         try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
     }
@@ -254,6 +267,7 @@ class MainActivity : Activity() {
             "drvHide" -> { driver.hide(); reply(cbId, true) }
             "drvShow" -> driver.show(a.optString("title", "Official Page"), a.optJSONArray("copy") ?: JSONArray()) { reply(cbId, JSONObject().put("closed", true)) }
             "copy" -> { driver.copyText(a.optString("text")); reply(cbId, true) }
+            "openUpi" -> reply(cbId, openUpi())
             "printUrlPdf" -> printUrlPdf(a.getString("url"), a.optString("hideJs"), cbId)
             else -> reply(cbId, null, "Unknown Action $method")
         }
@@ -391,6 +405,6 @@ class MainActivity : Activity() {
     companion object {
         const val REQ_FILE = 11; const val REQ_CAMERA = 12; const val REQ_OFFICIAL = 13
         @Volatile var lastCrash = 0L
-        val UI_METHODS = setOf("exit", "openExternal", "theme", "openOfficial", "clearWebSession", "share", "openFile", "biometric", "drvLoad", "drvEval", "drvReset", "drvHide", "drvShow", "copy", "printUrlPdf")
+        val UI_METHODS = setOf("exit", "openExternal", "theme", "openOfficial", "clearWebSession", "share", "openFile", "biometric", "drvLoad", "drvEval", "drvReset", "drvHide", "drvShow", "copy", "printUrlPdf", "openUpi")
     }
 }
