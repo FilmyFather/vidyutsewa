@@ -12,6 +12,7 @@ Generated from web/js/changelog.js (the same text the app shows in What's New). 
 - Bill And Receipt History Now Work Even When The Phone DNS Fails: The App Falls Back To DNS-Over-HTTPS For The Official Host
 - Add Old Application Is Now Always Visible: In The Applications Screen And On Desktop Too
 - Official Pages Like Bill Payment And Contact Update Now Open At Phone Size Instead Of A Tiny Desktop Page
+- Pay In Your UPI App For Bill And Security Deposit: Copy The Consumer Number, Pay Without Any Captcha, Then Check The Payment In The App
 
 ## 1.2.3 (2026-12-08)
 
