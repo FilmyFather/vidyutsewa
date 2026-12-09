@@ -2,7 +2,7 @@
 (function () {
   I18N.extend('hi', {
 "Official Receipts Saved Two Ways: The Receipt Page Printed To PDF And The View Receipt PDF, In Old And New Applications Both": "आधिकारिक रसीद दो तरीकों से सेव होती है: Receipt पेज का PDF प्रिंट और View Receipt वाला PDF, पुरानी और नई दोनों एप्लिकेशन में",
-"Payment Receipt History By Consumer Number: Last 12 Months With Amount, Date And Receipt PDF From The Official Site": "कंज्यूमर नंबर से पेमेंट रसीद हिस्ट्री: आधिकारिक साइट से पिछले 12 महीने, रकम, तारीख और रसीद PDF सहित",
+"Payment Receipt History By Consumer Number: Last Six Months With Amount, Date And Receipt PDF From The Official Site": "कंज्यूमर नंबर से पेमेंट रसीद हिस्ट्री: आधिकारिक साइट से पिछले छह महीने, रकम, तारीख और रसीद PDF सहित",
 "Official Pages Now Open In English Instead Of Marathi": "आधिकारिक पेज अब मराठी के बजाय English में खुलते हैं",
 "Fixed Light Bill Payment QR Not Loading In The App": "ऐप में लाइट बिल पेमेंट का QR लोड नहीं हो रहा था, अब ठीक है",
 "Get Receipts": "रसीदें लाओ",
@@ -31,11 +31,13 @@
 "Official Receipt PDF Is Issued On The Official Page Only.": "आधिकारिक रसीद PDF सिर्फ आधिकारिक पेज पर बनती है।",
 "Payment Not Seen Yet. If You Just Paid, Wait A Minute And Check Again.": "भुगतान अभी नहीं दिखा। अगर अभी किया है तो एक मिनट बाद फिर जांचें।",
 "Could Not Check The Official Bill Record": "आधिकारिक बिल रिकॉर्ड नहीं देखा जा सका",
-"Pay In Your UPI App For Bill And Security Deposit: Copy The Consumer Number, Pay Without Any Captcha, Then Check The Payment In The App": "बिल और सिक्योरिटी डिपॉजिट के लिए अपने UPI ऐप से भुगतान: कंज्यूमर नंबर कॉपी करें, बिना कैप्चा भुगतान करें, फिर ऐप में भुगतान जांचें"
+"Pay In Your UPI App For Bill And Security Deposit: Copy The Consumer Number, Pay Without Any Captcha, Then Check The Payment In The App": "बिल और सिक्योरिटी डिपॉजिट के लिए अपने UPI ऐप से भुगतान: कंज्यूमर नंबर कॉपी करें, बिना कैप्चा भुगतान करें, फिर ऐप में भुगतान जांचें",
+"Payment Receipt History Now Shows The Six Months The Official Site Has, With The Paid Amount And Paid Date For Each Month": "पेमेंट रसीद हिस्ट्री अब आधिकारिक साइट के उपलब्ध छह महीने दिखाती है, हर महीने की पेड रकम और पेड तारीख के साथ",
+"Last 6 Months, From The Official Site": "पिछले 6 महीने, आधिकारिक साइट से"
 });
   I18N.extend('mr', {
 "Official Receipts Saved Two Ways: The Receipt Page Printed To PDF And The View Receipt PDF, In Old And New Applications Both": "अधिकृत पावती दोन प्रकारांनी सेव्ह होते: Receipt पृष्ठाची PDF प्रिंट आणि View Receipt ची PDF, जुन्या आणि नवीन दोन्ही अर्जांमध्ये",
-"Payment Receipt History By Consumer Number: Last 12 Months With Amount, Date And Receipt PDF From The Official Site": "ग्राहक क्रमांकाने पेमेंट पावती हिस्ट्री: अधिकृत साइटवरून मागील 12 महिने, रक्कम, तारीख आणि पावती PDF सह",
+"Payment Receipt History By Consumer Number: Last Six Months With Amount, Date And Receipt PDF From The Official Site": "ग्राहक क्रमांकाने पेमेंट पावती हिस्ट्री: अधिकृत साइटवरून मागील 12 महिने, रक्कम, तारीख आणि पावती PDF सह",
 "Official Pages Now Open In English Instead Of Marathi": "अधिकृत पृष्ठे आता मराठीऐवजी English मध्ये उघडतात",
 "Fixed Light Bill Payment QR Not Loading In The App": "अ‍ॅपमध्ये लाइट बिल पेमेंटचा QR लोड होत नव्हता, आता दुरुस्त केला",
 "Get Receipts": "पावत्या मिळवा",
@@ -64,6 +66,8 @@
 "Official Receipt PDF Is Issued On The Official Page Only.": "अधिकृत पावती PDF फक्त अधिकृत पृष्ठावरच तयार होते.",
 "Payment Not Seen Yet. If You Just Paid, Wait A Minute And Check Again.": "पेमेंट अजून दिसले नाही. आत्ताच केले असेल तर एक मिनिटाने पुन्हा तपासा.",
 "Could Not Check The Official Bill Record": "अधिकृत बिल रेकॉर्ड तपासता आले नाही",
-"Pay In Your UPI App For Bill And Security Deposit: Copy The Consumer Number, Pay Without Any Captcha, Then Check The Payment In The App": "बिल आणि सिक्युरिटी डिपॉझिटसाठी तुमच्या UPI अ‍ॅपमधून पेमेंट: ग्राहक क्रमांक कॉपी करा, कॅप्चा न करता पेमेंट करा, नंतर अ‍ॅपमध्ये पेमेंट तपासा"
+"Pay In Your UPI App For Bill And Security Deposit: Copy The Consumer Number, Pay Without Any Captcha, Then Check The Payment In The App": "बिल आणि सिक्युरिटी डिपॉझिटसाठी तुमच्या UPI अ‍ॅपमधून पेमेंट: ग्राहक क्रमांक कॉपी करा, कॅप्चा न करता पेमेंट करा, नंतर अ‍ॅपमध्ये पेमेंट तपासा",
+"Payment Receipt History Now Shows The Six Months The Official Site Has, With The Paid Amount And Paid Date For Each Month": "पेमेंट पावती इतिहास आता अधिकृत साइटवर उपलब्ध सहा महिने दाखवतो, प्रत्येक महिन्याची भरलेली रक्कम आणि भरल्याची तारीख",
+"Last 6 Months, From The Official Site": "शेवटचे 6 महिने, अधिकृत साइटवरून"
 });
 })();
