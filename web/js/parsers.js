@@ -283,6 +283,10 @@
     if (yymm) return BILL_BASE + 'PreviousBill?cat=LT&cno=' + cno + '&mth=' + yymm;
     return BILL_BASE + 'RecentBill?cat=LT&cno=' + cno + '&lookupPaymentsYN=N&lang=en';
   }
+  /* Same bill, but with the payment block (paidYN / receiptDateTime) filled in - used to check a UPI-app payment. */
+  function billPayCheckUrl(cno) {
+    return BILL_BASE + 'RecentBill?cat=LT&cno=' + String(cno).trim() + '&lookupPaymentsYN=Y&lang=en';
+  }
   function billHistoryUrl(cno) {
     return BILL_BASE + 'GetBillHistory?consumerno=' + String(cno).trim() + '&cat=LT';
   }
@@ -373,7 +377,7 @@
       period: g('billPeriod'), msg: msgText, showBill: g('showBillYN') !== 'N', enablePayment: g('enablePaymentYN').toUpperCase() !== 'N',
       pdfUrl: doc.webUrl || doc.url || '', applicableAmountId: j.applicableAmountId || '',
       sdArrears: sdArrears, mobile: mobile, address: address,
-      paid: paid, receiptNo: receiptNo, receiptUrl: receiptUrl, paidDate: paidDate
+      paid: paid, receiptNo: receiptNo, receiptUrl: receiptUrl, paidDate: paidDate, receiptDateTime: g('receiptDateTime')
     };
   }
   function parseBillHistory(json) {
@@ -730,6 +734,7 @@
     parseStatusPage: parseStatusPage, statusUrl: statusUrl, aspFormFields: aspFormFields, selectChoices: selectChoices, uploadButton: uploadButton,
     parseReceiptPage: parseReceiptPage, parsePaymentSummary: parsePaymentSummary,
     billUrl: billUrl, billHistoryUrl: billHistoryUrl, paymentHistoryUrl: paymentHistoryUrl, enUrl: enUrl, parseBill: parseBill, parseBillHistory: parseBillHistory, parsePaymentHistory: parsePaymentHistory, parseMoney: parseMoney, parseArrearsAmount: parseArrearsAmount, checkArrearsGate: checkArrearsGate, upcomingBillDate: upcomingBillDate, nameMatchesBill: nameMatchesBill, addressMatchesBill: addressMatchesBill, yymmLabel: yymmLabel, prevMonths: prevMonths,
+    billPayCheckUrl: billPayCheckUrl,
     findApplicationId: findApplicationId, safeFileName: safeFileName, uploadName: uploadName, docSlots: docSlots, docName: docName, guessSlot: guessSlot, fillTemplate: fillTemplate,
     parseMsedclDate: parseMsedclDate, versionNewer: versionNewer,
     NAME_MAX: NAME_MAX, isMS: isMS, upName: upName, verhoeffValid: verhoeffValid, validAadhaar: validAadhaar, aadhaarWaived: aadhaarWaived, aadhaarReply: aadhaarReply, filterConsumers: filterConsumers, composeName: composeName, nameLength: nameLength, clampName: clampName, validEmail: validEmail, validMobile: validMobile,
