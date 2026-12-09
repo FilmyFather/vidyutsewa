@@ -103,7 +103,7 @@
       ['settings', 'gear', 'Settings & Login', "UI.go('settings')"]
     ];
     var r = UI.route;
-    var quick = mob ? '<div class="sb-lbl">' + t('Quick Actions') + '</div><div class="sb-nav">' +
+    var quick = '<div class="sb-lbl">' + t('Quick Actions') + '</div><div class="sb-nav">' +
       '<button class="sb-btn" onclick="UI.drawer(false);UI.addOld()">' + icon('history', 18) + '<span>' + t('Add Old Application') + '</span></button>' +
       '<button class="sb-btn" onclick="UI.drawer(false);UI.startDirectService(\'name\')">' + icon('apps', 18) + '<span>' + t('Change Of Name') + '</span></button>' +
       '<button class="sb-btn" onclick="UI.drawer(false);UI.startDirectService(\'address\')">' + icon('apps', 18) + '<span>' + t('Correction Of Address') + '</span></button>' +
@@ -111,7 +111,7 @@
       '<div class="sb-lbl">' + t('Guest Services (No Login Needed)') + '</div><div class="sb-nav">' +
       '<button class="sb-btn" onclick="UI.drawer(false);NAUI.openGuestService(\'newconn\')">' + icon('ext', 18) + '<span>' + t('New Connection Request') + '</span></button>' +
       '<button class="sb-btn" onclick="UI.drawer(false);NAUI.openGuestService(\'pdamnesty\')">' + icon('ext', 18) + '<span>' + t('PD Amnesty Scheme') + '</span></button>' +
-      '<button class="sb-btn" onclick="UI.drawer(false);NAUI.openGuestService(\'contactupdate\')">' + icon('ext', 18) + '<span>' + t('Mobile Number / Email Update') + '</span></button></div>' : '';
+      '<button class="sb-btn" onclick="UI.drawer(false);NAUI.openGuestService(\'contactupdate\')">' + icon('ext', 18) + '<span>' + t('Mobile Number / Email Update') + '</span></button></div>';
     return '<aside class="sidebar' + (mob ? ' drawer' : '') + '"' + (mob ? ' onclick="event.stopPropagation()"' : '') + '><div class="sb-brand"><div class="appic"></div><div class="grow"><b>VidyutSewa</b><div class="tiny muted">By Yuvraj • v' + VERSION + '</div></div></div>' +
       '<div class="sb-lbl">' + t('Navigation') + '</div><div class="sb-nav">' + items.map(function (x) {
         var on = (r === x[0]) || (x[0] === 'apps' && r === 'detail') || (x[0] === 'bill' && r === 'billpay');
@@ -405,7 +405,8 @@
     var body = '<input class="inp" id="q" placeholder="' + t('Search ID, Name, Consumer No, Mobile') + '" value="' + esc(UI.q) + '" oninput="UI.q=this.value;UI.searchLater()">' +
       (q ? '<div class="small muted">' + list.length + ' ' + t('Results In All Applications') + '</div>' :
       '<div class="seg">' + ['pending', 'rejected', 'approved'].map(function (k) { return '<button class="' + (UI.appsTab === k ? 'on' : '') + '" onclick="UI.appsTab=\'' + k + '\';UI.render()">' + t(titleCase(k)) + ' (' + (cnt[k] || 0) + ')</button>'; }).join('') + '</div>') +
-      '<div class="row between"><span class="tiny muted">' + t('Last Checked') + ' ' + ago(S().lastSync) + '</span><button class="btn ghost sm" id="syncbtn" onclick="UI.sync()">' + icon('refresh', 15) + t('Check Now') + '</button></div>';
+      '<div class="row between"><span class="tiny muted">' + t('Last Checked') + ' ' + ago(S().lastSync) + '</span><button class="btn ghost sm" id="syncbtn" onclick="UI.sync()">' + icon('refresh', 15) + t('Check Now') + '</button></div>' +
+      '<div class="btns2" style="margin:8px 0"><button class="btn pri" onclick="UI.newApp()">' + icon('plus', 16) + ' ' + t('New Application') + '</button><button class="btn out" onclick="UI.addOld()">' + icon('history', 16) + ' ' + t('Add Old Application') + '</button></div>';
     body += list.length ? list.map(appCard).join('') : '<div class="card empty">' + icon('apps', 30) + '<div>' + (q ? t('No Match Found') : t('No Applications Here')) + '</div>' + (!q ? '<div class="row" style="justify-content:center;margin-top:10px"><button class="btn pri sm" onclick="UI.newApp()">' + icon('plus', 15) + t('New Application') + '</button><button class="btn out sm" onclick="UI.addOld()">' + t('Add Old Application') + '</button></div>' : '') + '</div>';
     return page(hdrMain(t('Applications'), all.length + ' ' + t('Saved On This Device')), body, true);
   };
