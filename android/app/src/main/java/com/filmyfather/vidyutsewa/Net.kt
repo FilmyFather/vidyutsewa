@@ -8,6 +8,9 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
 import java.net.URLEncoder
+import java.net.UnknownHostException
+import javax.net.ssl.HostnameVerifier
+import javax.net.ssl.HttpsURLConnection
 
 /** Small HTTP client: cookie jars per session name (the status/upload site uses an ASP.NET session cookie). */
 object Net {
@@ -18,8 +21,37 @@ object Net {
     class Resp(val status: Int, val body: ByteArray, val contentType: String) { val text get() = String(body, Charsets.UTF_8) }
     class FilePart(val field: String, val name: String, val mime: String, val bytes: ByteArray)
 
+    /* Some ISP resolvers intermittently fail *.mahadiscom.in. When the system resolver cannot resolve a host,
+       resolve it through DNS-over-HTTPS (dns.google on a fixed IP) and retry by IP with the original Host header
+       and certificate check. The site serves the same wildcard cert with or without SNI, so no SNI trick is needed. */
+    private fun doh(host: String): List<String> {
+        return try {
+            val c = URL("https://8.8.8.8/resolve?name=$host&type=A").openConnection() as HttpURLConnection
+            c.connectTimeout = 5000; c.readTimeout = 5000; c.requestMethod = "GET"
+            val body = c.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }
+            c.disconnect()
+            val arr = org.json.JSONObject(body).optJSONArray("Answer") ?: return emptyList()
+            (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.takeIf { it.optInt("type") == 1 }?.optString("data") }.filter { it.isNotBlank() }
+        } catch (_: Exception) { emptyList() }
+    }
+
     fun request(url: String, method: String = "GET", headers: Map<String, String> = emptyMap(), session: String = "default",
                 form: Map<String, String>? = null, files: List<FilePart>? = null, timeoutMs: Int = 30000, rawBody: String? = null): Resp {
+        try {
+            return requestInner(url, method, headers, session, form, files, timeoutMs, rawBody, null)
+        } catch (e: UnknownHostException) {
+            val host = try { URI(url).host } catch (_: Exception) { null } ?: throw e
+            var last: Exception = e
+            for (ip in doh(host)) {
+                try { return requestInner(url.replaceFirst(host, ip), method, headers, session, form, files, timeoutMs, rawBody, host) }
+                catch (e2: Exception) { last = e2 }
+            }
+            throw last
+        }
+    }
+
+    private fun requestInner(url: String, method: String = "GET", headers: Map<String, String> = emptyMap(), session: String = "default",
+                form: Map<String, String>? = null, files: List<FilePart>? = null, timeoutMs: Int = 30000, rawBody: String? = null, hostOverride: String?): Resp {
         val cm = jar(session)
         var target = url; var redirects = 0; var m = method
         while (true) {
@@ -29,6 +61,10 @@ object Net {
             c.requestMethod = m
             c.setRequestProperty("User-Agent", UA)
             headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
+            if (hostOverride != null) {
+                c.setRequestProperty("Host", hostOverride)
+                (c as? HttpsURLConnection)?.hostnameVerifier = HostnameVerifier { _, sess -> HttpsURLConnection.getDefaultHostnameVerifier().verify(hostOverride, sess) }
+            }
             val uri = URI(target)
             val cookies = cm.cookieStore.get(uri)
             if (cookies.isNotEmpty()) c.setRequestProperty("Cookie", cookies.joinToString("; ") { "${it.name}=${it.value}" })
