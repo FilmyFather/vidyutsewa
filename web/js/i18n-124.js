@@ -16,7 +16,22 @@
 "No Login Needed. Fill The Form Here; It Goes Straight To The Official MSEDCL Page.": "लॉगिन की जरूरत नहीं। फॉर्म यहीं भरें; यह सीधे आधिकारिक MSEDCL पेज पर जाता है।",
 "Bill And Receipt History Now Work Even When The Phone DNS Fails: The App Falls Back To DNS-Over-HTTPS For The Official Host": "बिल और रसीद हिस्ट्री अब फोन का DNS फेल होने पर भी चलेगी: ऐप आधिकारिक होस्ट के लिए DNS-Over-HTTPS का सहारा लेता है",
 "Add Old Application Is Now Always Visible: In The Applications Screen And On Desktop Too": "पुराना आवेदन जोड़ें विकल्प अब हमेशा दिखता है: आवेदन स्क्रीन में और डेस्कटॉप पर भी",
-"Official Pages Like Bill Payment And Contact Update Now Open At Phone Size Instead Of A Tiny Desktop Page": "बिल पेमेंट और कॉन्टैक्ट अपडेट जैसे आधिकारिक पेज अब छोटे डेस्कटॉप पेज की जगह फोन के साइज़ में खुलते हैं"
+"Official Pages Like Bill Payment And Contact Update Now Open At Phone Size Instead Of A Tiny Desktop Page": "बिल पेमेंट और कॉन्टैक्ट अपडेट जैसे आधिकारिक पेज अब छोटे डेस्कटॉप पेज की जगह फोन के साइज़ में खुलते हैं",
+"Pay In Your UPI App (No Captcha)": "अपने UPI ऐप से भुगतान करें (कोई कैप्चा नहीं)",
+"Open Any UPI App, Choose Electricity > MSEDCL, Paste The Consumer Number And Pay The Amount. No Captcha Anywhere.": "कोई भी UPI ऐप खोलें, Electricity > MSEDCL चुनें, कंज्यूमर नंबर पेस्ट करें और रकम भरें। कहीं कैप्चा नहीं आएगा।",
+"Copy Consumer Number": "कंज्यूमर नंबर कॉपी करें",
+"Amount To Pay": "भुगतान रकम",
+"Open UPI App": "UPI ऐप खोलें",
+"Check Payment": "भुगतान जांचें",
+"The Official Receipt PDF Is Issued On The Official Page Only. After Paying, Open It Once To Download The Receipt.": "आधिकारिक रसीद PDF सिर्फ आधिकारिक पेज पर बनती है। भुगतान के बाद एक बार वह पेज खोलकर रसीद डाउनलोड कर लें।",
+"Consumer Number Copied": "कंज्यूमर नंबर कॉपी हो गया",
+"No UPI App Found On This Phone": "इस फोन में कोई UPI ऐप नहीं मिला",
+"Checking The Official Bill Record...": "आधिकारिक बिल रिकॉर्ड देखा जा रहा है...",
+"Payment Received On": "भुगतान मिला",
+"Official Receipt PDF Is Issued On The Official Page Only.": "आधिकारिक रसीद PDF सिर्फ आधिकारिक पेज पर बनती है।",
+"Payment Not Seen Yet. If You Just Paid, Wait A Minute And Check Again.": "भुगतान अभी नहीं दिखा। अगर अभी किया है तो एक मिनट बाद फिर जांचें।",
+"Could Not Check The Official Bill Record": "आधिकारिक बिल रिकॉर्ड नहीं देखा जा सका",
+"Pay In Your UPI App For Bill And Security Deposit: Copy The Consumer Number, Pay Without Any Captcha, Then Check The Payment In The App": "बिल और सिक्योरिटी डिपॉजिट के लिए अपने UPI ऐप से भुगतान: कंज्यूमर नंबर कॉपी करें, बिना कैप्चा भुगतान करें, फिर ऐप में भुगतान जांचें"
 });
   I18N.extend('mr', {
 "Official Receipts Saved Two Ways: The Receipt Page Printed To PDF And The View Receipt PDF, In Old And New Applications Both": "अधिकृत पावती दोन प्रकारांनी सेव्ह होते: Receipt पृष्ठाची PDF प्रिंट आणि View Receipt ची PDF, जुन्या आणि नवीन दोन्ही अर्जांमध्ये",
@@ -34,6 +49,21 @@
 "No Login Needed. Fill The Form Here; It Goes Straight To The Official MSEDCL Page.": "लॉगिनची गरज नाही. फॉर्म इथेच भरा; तो थेट अधिकृत MSEDCL पेजवर जातो.",
 "Bill And Receipt History Now Work Even When The Phone DNS Fails: The App Falls Back To DNS-Over-HTTPS For The Official Host": "बिल आणि पावती हिस्ट्री आता फोनचा DNS बिघडला तरी चालेल: अ‍ॅप अधिकृत होस्टसाठी DNS-Over-HTTPS चा वापर करतो",
 "Add Old Application Is Now Always Visible: In The Applications Screen And On Desktop Too": "जुना अर्ज जोडा पर्याय आता नेहमी दिसतो: अर्ज स्क्रीनमध्ये आणि डेस्कटॉपवरही",
-"Official Pages Like Bill Payment And Contact Update Now Open At Phone Size Instead Of A Tiny Desktop Page": "बिल पेमेंट आणि कॉन्टॅक्ट अपडेट अशी अधिकृत पृष्ठे आता लहान डेस्कटॉप पृष्ठाऐवजी फोनच्या आकारात उघडतात"
+"Official Pages Like Bill Payment And Contact Update Now Open At Phone Size Instead Of A Tiny Desktop Page": "बिल पेमेंट आणि कॉन्टॅक्ट अपडेट अशी अधिकृत पृष्ठे आता लहान डेस्कटॉप पृष्ठाऐवजी फोनच्या आकारात उघडतात",
+"Pay In Your UPI App (No Captcha)": "तुमच्या UPI अ‍ॅपमधून भरा (कॅप्चा नाही)",
+"Open Any UPI App, Choose Electricity > MSEDCL, Paste The Consumer Number And Pay The Amount. No Captcha Anywhere.": "कोणतेही UPI अ‍ॅप उघडा, Electricity > MSEDCL निवडा, ग्राहक क्रमांक पेस्ट करा आणि रक्कम भरा. कुठेही कॅप्चा नाही.",
+"Copy Consumer Number": "ग्राहक क्रमांक कॉपी करा",
+"Amount To Pay": "भरायची रक्कम",
+"Open UPI App": "UPI अ‍ॅप उघडा",
+"Check Payment": "पेमेंट तपासा",
+"The Official Receipt PDF Is Issued On The Official Page Only. After Paying, Open It Once To Download The Receipt.": "अधिकृत पावती PDF फक्त अधिकृत पृष्ठावरच तयार होते. पेमेंट केल्यावर एकदा ते पृष्ठ उघडून पावती डाउनलोड करा.",
+"Consumer Number Copied": "ग्राहक क्रमांक कॉपी झाला",
+"No UPI App Found On This Phone": "या फोनमध्ये UPI अ‍ॅप सापडले नाही",
+"Checking The Official Bill Record...": "अधिकृत बिल रेकॉर्ड तपासत आहे...",
+"Payment Received On": "पेमेंट मिळाले",
+"Official Receipt PDF Is Issued On The Official Page Only.": "अधिकृत पावती PDF फक्त अधिकृत पृष्ठावरच तयार होते.",
+"Payment Not Seen Yet. If You Just Paid, Wait A Minute And Check Again.": "पेमेंट अजून दिसले नाही. आत्ताच केले असेल तर एक मिनिटाने पुन्हा तपासा.",
+"Could Not Check The Official Bill Record": "अधिकृत बिल रेकॉर्ड तपासता आले नाही",
+"Pay In Your UPI App For Bill And Security Deposit: Copy The Consumer Number, Pay Without Any Captcha, Then Check The Payment In The App": "बिल आणि सिक्युरिटी डिपॉझिटसाठी तुमच्या UPI अ‍ॅपमधून पेमेंट: ग्राहक क्रमांक कॉपी करा, कॅप्चा न करता पेमेंट करा, नंतर अ‍ॅपमध्ये पेमेंट तपासा"
 });
 })();
