@@ -892,22 +892,31 @@
     if (cno.length !== 12) return toast(t('Enter 12-Digit Consumer Number'));
     UI.recHist = { cno: cno, busy: true, months: [] }; render(true);
     try {
-      var arr = await Promise.all([VS.fetchBill(cno).catch(function () { return null; }), VS.fetchBillHistory(cno).catch(function () { return []; }), VS.fetchPaymentHistory(cno).catch(function () { return null; })]);
-      var b = arr[0], bh = arr[1] || [], ph = arr[2] || { paidMonths: {}, items: [] };
-      var latest = (b && b.ok && b.billMonth) || '';
-      bh.forEach(function (x) { if (x.billMonth > latest) latest = x.billMonth; });
-      if (!latest) { var d = new Date(); latest = String(d.getFullYear()).slice(2) + ('0' + (d.getMonth() + 1)).slice(-2); }
-      var bhMap = {}; bh.forEach(function (x) { bhMap[x.billMonth] = x; });
-      var phMap = ph.paidMonths || {};
-      var months = [latest].concat(P.prevMonths(latest, 11)).map(function (m) {
-        var row = bhMap[m] || (b && b.ok && b.billMonth === m ? { amount: b.amount, paid: b.paid, receiptUrl: b.receiptUrl, receiptNo: b.receiptNo } : null);
-        var pm = phMap[m] || null;
-        return { m: m, amount: (pm && pm.amount) || (row && row.amount) || '', paid: !!pm || !!(row && row.paid),
-          paidDate: (pm && pm.paidDate) || '', receiptNo: (pm && pm.receiptNo) || (row && row.receiptNo) || '',
-          receiptUrl: (pm && pm.receiptUrl) || (row && row.receiptUrl) || '' };
+      var arr = await Promise.all([VS.fetchBill(cno).catch(function () { return null; }), VS.fetchBillHistory(cno).catch(function () { return []; })]);
+      var b = arr[0], bh = (arr[1] || []).slice();
+      // Only the months the official host actually returns. No invented slots: a blank row is not a receipt.
+      var have = {}; bh.forEach(function (x) { if (x.billMonth) have[x.billMonth] = 1; });
+      if (b && b.ok && b.billMonth && !have[b.billMonth]) {
+        bh.push({ billMonth: b.billMonth, amount: b.amount || '', paid: !!b.paid, receiptUrl: b.receiptUrl || '', receiptNo: b.receiptNo || '' });
+      }
+      bh.sort(function (x, y) { return String(y.billMonth).localeCompare(String(x.billMonth)); });
+      // In the official feed a row's LastReceiptAmount / LastReceiptDate is the payment made before that bill,
+      // so it is the receipt for the previous (older) month's bill: a month's payment comes from the row above it.
+      var months = bh.map(function (x, i) {
+        var up = bh[i - 1], paid = false, paidAmt = '', paidDate = '';
+        if (up && up.lastReceiptDate) {
+          paidDate = up.lastReceiptDate; paidAmt = up.lastReceiptAmount || '';
+          var av = parseFloat(String(paidAmt).replace(/[^\d.]/g, '')), bv = parseFloat(String(x.amount).replace(/[^\d.]/g, ''));
+          paid = !!av && !!bv && Math.abs(av - bv) <= 100;
+        }
+        if (i === 0 && b && b.ok && b.billMonth === x.billMonth && b.paid) {
+          paid = true; paidDate = b.receiptDateTime || b.paidDate || ''; paidAmt = b.amount || '';
+        }
+        return { m: x.billMonth, amount: x.amount || '', paid: paid, paidAmount: paidAmt, paidDate: paidDate,
+          receiptNo: x.receiptNo || '', receiptUrl: x.receiptUrl || '' };
       });
       var nm = (b && b.ok && b.name) || '';
-      UI.recHist = { cno: cno, busy: false, name: nm, months: months };
+      UI.recHist = { cno: cno, busy: false, name: nm, months: months, official: true };
       S().bills = [{ cno: cno, name: nm, at: Date.now() }].concat(S().bills.filter(function (x) { return x.cno !== cno; })).slice(0, 12); VS.save();
     } catch (e) { UI.recHist = { cno: cno, busy: false, error: e.message || String(e), months: [] }; }
     render(true);
@@ -940,14 +949,14 @@
     if (recent.length) body += '<div class="recent">' + recent.map(function (r) {
       return '<button class="saved-chip" onclick="UI.recHistLoad(\'' + r.cno + '\')">' + esc(r.cno) + (r.name ? ' \u2022 ' + esc(String(r.name).split(' ')[0]) : '') + '</button>';
     }).join('') + '</div>';
-    body += '<div class="tiny muted" style="margin-top:6px">' + t('Last 12 Months, From The Official Site') + '</div></div>';
+    body += '<div class="tiny muted" style="margin-top:6px">' + t('Last 6 Months, From The Official Site') + '</div></div>';
     if (rh && rh.busy) body += '<div class="card" style="text-align:center"><span class="spin acc"></span></div>';
     else if (rh && rh.error) body += '<div class="warn">' + icon('alert', 16) + '<div>' + esc(rh.error) + '</div></div>';
     else if (rh && rh.months && rh.months.length) {
-      body += '<div class="card"><div class="row between" style="margin-bottom:8px"><b>' + t('Payment Receipt History') + '</b><span class="chip c-c">12 ' + t('Months') + '</span></div>' +
+      body += '<div class="card"><div class="row between" style="margin-bottom:8px"><b>' + t('Payment Receipt History') + '</b><span class="chip c-c">' + rh.months.length + ' ' + t('Months') + '</span></div>' +
         '<div class="tiny muted mono" style="margin-bottom:6px">' + esc(rh.cno) + (rh.name ? ' \u2022 ' + esc(titleCase(rh.name)) : '') + '</div><div class="bh-list">' +
         rh.months.map(function (x) {
-          return '<div class="list-item"><div class="grow"><b>' + esc(P.yymmLabel(x.m)) + '</b><div class="tiny muted">' + (x.amount ? '\u20B9' + esc(x.amount) : '-') + (x.paid ? ' \u2022 <span style="color:var(--cg);font-weight:600">' + t('Paid') + (x.paidDate ? ' \u2022 ' + esc(x.paidDate) : '') + '</span>' : '') + '</div>' +
+          return '<div class="list-item"><div class="grow"><b>' + esc(P.yymmLabel(x.m)) + '</b><div class="tiny muted">' + (x.amount ? '\u20B9' + esc(x.amount) : '-') + (x.paid ? ' \u2022 <span style="color:var(--cg);font-weight:600">' + t('Paid') + (x.paidAmount && String(x.paidAmount) !== String(x.amount) ? ' \u20B9' + esc(x.paidAmount) : '') + (x.paidDate ? ' \u2022 ' + esc(x.paidDate) : '') + '</span>' : '') + '</div>' +
             (x.receiptNo ? '<div class="tiny muted mono">' + esc(x.receiptNo) + '</div>' : '') + '</div>' +
             (x.receiptUrl ? '<button class="btn ghost sm" onclick="UI.monthReceipt(\'' + x.m + '\')">' + icon('download', 14) + ' PDF</button>' : '') + '</div>';
         }).join('') + '</div></div>';
