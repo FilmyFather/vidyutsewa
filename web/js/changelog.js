@@ -19,7 +19,8 @@
       "Mobile Number And Email Update Now In Guest Services: Opens The Official MSEDCL Consumer Contact Page, No Login Needed",
       "Bill And Receipt History Now Work Even When The Phone DNS Fails: The App Falls Back To DNS-Over-HTTPS For The Official Host",
       "Add Old Application Is Now Always Visible: In The Applications Screen And On Desktop Too",
-      "Official Pages Like Bill Payment And Contact Update Now Open At Phone Size Instead Of A Tiny Desktop Page"
+      "Official Pages Like Bill Payment And Contact Update Now Open At Phone Size Instead Of A Tiny Desktop Page",
+      "Pay In Your UPI App For Bill And Security Deposit: Copy The Consumer Number, Pay Without Any Captcha, Then Check The Payment In The App"
     ]
   },
   {
