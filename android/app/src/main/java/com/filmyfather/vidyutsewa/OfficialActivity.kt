@@ -89,7 +89,7 @@ class OfficialActivity : Activity() {
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, true)
         with(w.settings) {
             javaScriptEnabled = true; domStorageEnabled = true; setSupportMultipleWindows(true); javaScriptCanOpenWindowsAutomatically = true
-            useWideViewPort = true; loadWithOverviewMode = true; builtInZoomControls = true; displayZoomControls = false; setSupportZoom(true)
+            useWideViewPort = true; loadWithOverviewMode = false; builtInZoomControls = true; displayZoomControls = false; setSupportZoom(true)
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE; allowFileAccess = false; textZoom = 100
         }
         w.addJavascriptInterface(Hook(), "VSOfficial")
@@ -125,6 +125,9 @@ class OfficialActivity : Activity() {
     private fun injectCss(v: WebView = web) {
         val css = CSS + if (mobileView) " $CSS_MOBILE" else ""
         v.evaluateJavascript("(function(){var s=document.getElementById('vs-css');if(!s){s=document.createElement('style');s.id='vs-css';(document.head||document.documentElement).appendChild(s);}s.textContent=${org.json.JSONObject.quote(css)};})()", null)
+        // Without this the desktop-built pages lay out ~980px wide and WebView zooms out to fit, so the
+        // bill payment / captcha page arrived tiny. Pinning the viewport makes them lay out at phone width.
+        if (mobileView) v.evaluateJavascript("(function(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.setAttribute('name','viewport');(document.head||document.documentElement).appendChild(m);}m.setAttribute('content','width=device-width, initial-scale=1, maximum-scale=3, user-scalable=yes');})()", null)
     }
     private fun injectHook(v: WebView) {
         v.evaluateJavascript("""(function(){try{
