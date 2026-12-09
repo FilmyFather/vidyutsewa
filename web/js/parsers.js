@@ -380,6 +380,21 @@
       paid: paid, receiptNo: receiptNo, receiptUrl: receiptUrl, paidDate: paidDate, receiptDateTime: g('receiptDateTime')
     };
   }
+  var MON3 = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  // The official bill-history feed sends months as "NOV-2026"; other feeds send YYMM or MM-YYYY.
+  function monthToYYMM(v) {
+    var s = String(v == null ? '' : v).trim().toUpperCase();
+    if (!s) return '';
+    if (/^\d{4}$/.test(s)) return s;
+    var a = /^([A-Z]{3})[A-Z]*[\s\-\/.,]*(\d{2,4})$/.exec(s);
+    if (a) {
+      var i = MON3.indexOf(a[1]);
+      if (i >= 0) return (a[2].length === 4 ? a[2].slice(2) : a[2]) + ('0' + (i + 1)).slice(-2);
+    }
+    var b = /^(\d{1,2})[\s\-\/.,]+(\d{4})$/.exec(s);
+    if (b && +b[1] >= 1 && +b[1] <= 12) return b[2].slice(2) + ('0' + b[1]).slice(-2);
+    return '';
+  }
   function parseBillHistory(json) {
     var j = json;
     if (typeof j === 'string') { try { j = JSON.parse(j); } catch (e) { return []; } }
@@ -389,17 +404,20 @@
     var out = [];
     arr.forEach(function (x) {
       if (!x || typeof x !== 'object') return;
-      var m = String(x.billMonthYYMM || x.billMonth || x.mth || '').trim();
-      if (!/^\d{4}$/.test(m)) return;
+      var m = monthToYYMM(x.billMonthYYMM || x.billMonth || x.BillMonth || x.mth);
+      if (!m) return;
       var doc = x.billDocument || {};
       var rdoc = x.receiptDocument || {};
-      var amt = x.billAmount != null ? String(x.billAmount).trim() : (x.amount != null ? String(x.amount).trim() : '');
+      var amt = x.billAmount != null ? String(x.billAmount).trim() : (x.amount != null ? String(x.amount).trim() : (x.CurrentBill != null ? String(x.CurrentBill).trim() : ''));
+      var lastAmt = x.LastReceiptAmount != null ? String(x.LastReceiptAmount).trim() : String(x.lastReceiptAmount || '').trim();
+      var lastDate = String(x.LastReceiptDate || x.lastReceiptDate || '').trim();
       var paid = String(x.billPaidYN || x.paidYN || '').toUpperCase() === 'Y' || /paid/i.test(String(x.paymentStatus || x.status || ''));
       out.push({
         billMonth: m, billMonthLabel: yymmLabel(m), amount: amt,
         billDate: String(x.billDate || '').trim(), units: String(x.consumption || x.units || '').trim(),
         paid: paid, pdfUrl: doc.webUrl || doc.url || x.pdfUrl || '',
-        receiptUrl: rdoc.webUrl || rdoc.url || x.receiptUrl || '', receiptNo: String(x.receiptNo || x.receiptNumber || '').trim()
+        receiptUrl: rdoc.webUrl || rdoc.url || x.receiptUrl || '', receiptNo: String(x.receiptNo || x.receiptNumber || '').trim(),
+        lastReceiptAmount: lastAmt, lastReceiptDate: lastDate
       });
     });
     return out;
@@ -733,7 +751,7 @@
     validConsumerNo: validConsumerNo, validAppId: validAppId, classifyStatus: classifyStatus,
     parseStatusPage: parseStatusPage, statusUrl: statusUrl, aspFormFields: aspFormFields, selectChoices: selectChoices, uploadButton: uploadButton,
     parseReceiptPage: parseReceiptPage, parsePaymentSummary: parsePaymentSummary,
-    billUrl: billUrl, billHistoryUrl: billHistoryUrl, paymentHistoryUrl: paymentHistoryUrl, enUrl: enUrl, parseBill: parseBill, parseBillHistory: parseBillHistory, parsePaymentHistory: parsePaymentHistory, parseMoney: parseMoney, parseArrearsAmount: parseArrearsAmount, checkArrearsGate: checkArrearsGate, upcomingBillDate: upcomingBillDate, nameMatchesBill: nameMatchesBill, addressMatchesBill: addressMatchesBill, yymmLabel: yymmLabel, prevMonths: prevMonths,
+    billUrl: billUrl, billHistoryUrl: billHistoryUrl, paymentHistoryUrl: paymentHistoryUrl, enUrl: enUrl, parseBill: parseBill, parseBillHistory: parseBillHistory, parsePaymentHistory: parsePaymentHistory, parseMoney: parseMoney, parseArrearsAmount: parseArrearsAmount, checkArrearsGate: checkArrearsGate, upcomingBillDate: upcomingBillDate, nameMatchesBill: nameMatchesBill, addressMatchesBill: addressMatchesBill, yymmLabel: yymmLabel, monthToYYMM: monthToYYMM, prevMonths: prevMonths,
     billPayCheckUrl: billPayCheckUrl,
     findApplicationId: findApplicationId, safeFileName: safeFileName, uploadName: uploadName, docSlots: docSlots, docName: docName, guessSlot: guessSlot, fillTemplate: fillTemplate,
     parseMsedclDate: parseMsedclDate, versionNewer: versionNewer,
