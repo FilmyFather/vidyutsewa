@@ -5,7 +5,7 @@ Generated from web/js/changelog.js (the same text the app shows in What's New). 
 ## 1.2.4 (2026-12-08)
 
 - Official Receipts Saved Two Ways: The Receipt Page Printed To PDF And The View Receipt PDF, In Old And New Applications Both
-- Payment Receipt History By Consumer Number: Last 12 Months With Amount, Date And Receipt PDF From The Official Site
+- Payment Receipt History By Consumer Number: Last Six Months With Amount, Date And Receipt PDF From The Official Site
 - Official Pages Now Open In English Instead Of Marathi
 - Fixed Light Bill Payment QR Not Loading In The App
 - Mobile Number And Email Update Now In Guest Services: Opens The Official MSEDCL Consumer Contact Page, No Login Needed
@@ -13,6 +13,7 @@ Generated from web/js/changelog.js (the same text the app shows in What's New). 
 - Add Old Application Is Now Always Visible: In The Applications Screen And On Desktop Too
 - Official Pages Like Bill Payment And Contact Update Now Open At Phone Size Instead Of A Tiny Desktop Page
 - Pay In Your UPI App For Bill And Security Deposit: Copy The Consumer Number, Pay Without Any Captcha, Then Check The Payment In The App
+- Payment Receipt History Now Shows The Six Months The Official Site Has, With The Paid Amount And Paid Date For Each Month
 
 ## 1.2.3 (2026-12-08)
 
