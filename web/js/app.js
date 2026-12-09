@@ -1106,6 +1106,14 @@
     var body = '<div class="card glow"><div class="row between"><div class="grow"><b>' + esc(titleCase(bp.name)) + '</b><div class="small muted mono">' + esc(bp.cno) + ' \u2022 ' + esc(P.yymmLabel(bp.month)) + '</div></div><div class="billamt" style="font-size:22px">\u20B9' + esc(bp.payType === 'sd' ? bp.sdArrears : bp.amount) + '</div></div>' +
       '<div class="tiny muted" style="margin-top:6px">' + t('Real Payment Directly To Mahavitaran Official Portal. Never Through Any Third Party.') + '</div></div>';
     if (bp.err) body += '<div class="warn">' + icon('alert', 16) + '<div>' + esc(bp.err) + '</div></div>';
+    if (bp.stage !== 'paid') body += '<div class="card" style="border-color:rgba(16,185,129,.5)"><b class="small" style="color:var(--cg)">' + t('Pay In Your UPI App (No Captcha)') + '</b>' +
+      '<div class="small muted" style="margin-top:6px;line-height:1.6">' + t('Open Any UPI App, Choose Electricity > MSEDCL, Paste The Consumer Number And Pay The Amount. No Captcha Anywhere.') + '</div>' +
+      '<div class="row between" style="margin-top:10px"><span class="mono small">' + esc(bp.cno) + '</span><button class="btn ghost sm" style="width:auto;flex:none" onclick="UI.bpCopyCno()">' + icon('copy', 14) + ' ' + t('Copy Consumer Number') + '</button></div>' +
+      '<div class="row between" style="margin-top:6px"><span class="tiny muted">' + t('Amount To Pay') + '</span><b class="mono">\u20B9' + esc(bp.payType === 'sd' ? bp.sdArrears : bp.amount) + '</b></div>' +
+      '<div class="btns2" style="margin-top:10px"><button class="btn pri" onclick="UI.bpOpenUpi()">' + icon('ext', 16) + ' ' + t('Open UPI App') + '</button><button class="btn out" onclick="UI.bpCheckPaid()">' + icon('refresh', 16) + ' ' + t('Check Payment') + '</button></div>' +
+      (bp.upiNote ? '<div class="small" style="margin-top:8px;color:' + (bp.upiPaid ? 'var(--cg)' : 'var(--mut)') + '">' + esc(bp.upiNote) + '</div>' : '') +
+      '<div class="tiny muted" style="margin-top:6px">' + t('The Official Receipt PDF Is Issued On The Official Page Only. After Paying, Open It Once To Download The Receipt.') + '</div></div>';
+
     if (bp.busy) body += '<div class="card row"><span class="spin acc"></span><div class="small">' + esc(bp.busy) + '</div></div>';
 
     body += '<div class="card"><b class="small">' + t('Step 1 — Payment Type (Official Site)') + '</b>' +
@@ -1146,6 +1154,29 @@
   };
   UI.bpToggleAgree = function () { if (!UI.billPay) return; UI.billPay.agree = !UI.billPay.agree; render(true); };
   UI.bpSetType = function (k) { if (!UI.billPay) return; UI.billPay.payType = k; render(true); };
+  UI.bpCopyCno = function () {
+    var bp = UI.billPay; if (!bp) return;
+    Native.call('copy', { text: bp.cno }).then(function () { UI.toast(t('Consumer Number Copied')); }).catch(function () {});
+  };
+  UI.bpOpenUpi = async function () {
+    var r = await Native.call('openUpi').catch(function () { return false; });
+    if (!r) UI.toast(t('No UPI App Found On This Phone'));
+  };
+  UI.bpCheckPaid = async function () {
+    var bp = UI.billPay; if (!bp) return;
+    bp.upiNote = ''; bp.busy = t('Checking The Official Bill Record...'); render(true);
+    try {
+      var r = await Native.call('http', { url: P.billPayCheckUrl(bp.cno), headers: P.BILL_HEADERS });
+      var b = P.parseBill(r && r.body);
+      bp.busy = '';
+      if (!b || !b.ok) throw new Error((b && b.error) || 'No Response');
+      var rd = b.receiptDateTime || b.paidDate || '';
+      var paid = !!b.paid || !!rd;
+      bp.upiPaid = paid;
+      bp.upiNote = paid ? (t('Payment Received On') + ' ' + rd + '. ' + t('Official Receipt PDF Is Issued On The Official Page Only.')) : t('Payment Not Seen Yet. If You Just Paid, Wait A Minute And Check Again.');
+    } catch (e) { bp.busy = ''; bp.upiPaid = false; bp.upiNote = t('Could Not Check The Official Bill Record') + ': ' + (e.message || e); }
+    render(true);
+  };
   UI.bpOpenOfficial = function () {
     var bp = UI.billPay;
     if (window.NAUI && NAUI.Drv) NAUI.Drv.show(t('Official Bill Payment'), bp ? [{ l: 'Consumer No', v: bp.cno }] : []);
