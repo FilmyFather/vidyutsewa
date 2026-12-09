@@ -120,12 +120,12 @@
       return P.parseBillHistory(r.body);
     } catch (e) { return []; }
   }
+  // The mobileapp host's payment-history endpoint (getPaymentHistory) is dead: it answers 404 on GET and on POST
+  // for every name and parameter variant (checked against the live host). It is kept non-breaking on purpose:
+  // no request is made, the caller always gets the empty shape, and payment evidence comes from GetBillHistory
+  // (LastReceiptAmount / LastReceiptDate) plus the current bill's paidYN / receiptDateTime.
   async function fetchPaymentHistory(cno) {
-    try {
-      var r = await http(P.paymentHistoryUrl(cno), { headers: P.BILL_HEADERS });
-      if (r.status >= 400) return { paidMonths: {}, items: [] };
-      return P.parsePaymentHistory(r.body);
-    } catch (e) { return { paidMonths: {}, items: [] }; }
+    return { paidMonths: {}, items: [] };
   }
   function clearActivity() {
     state.activity = [];
